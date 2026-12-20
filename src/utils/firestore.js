@@ -1,3 +1,5 @@
+import { compareRecord, mergeRecord } from "./personalRecords";
+import { getExerciseLoadCategory } from "../data/workoutData";
 /**
  * firestore.js — All Firestore read/write operations.
  * This replaces the mock `triggerAutoSync` in sync.js with real cloud persistence.
@@ -14,7 +16,7 @@ import {
     doc, collection,
     getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc,
     query, orderBy, limit, serverTimestamp, increment,
-    writeBatch,
+    writeBatch, runTransaction,
 } from "firebase/firestore";
 import { dayKey, streakAfterWorkout, calculateStreakFromHistory } from "./streak";
 import { auth, db } from "./firebase";
@@ -256,28 +258,28 @@ export const fsGetPRRecords = async () => {
     } catch { return {}; }
 };
 
-export const fsTryUpdatePR = async (exerciseName, weightKg, reps) => {
-    try {
-        const ref = doc(db, "users", uid(), "prs", exerciseName);
-        const snap = await getDoc(ref);
-        const prev = snap.exists() ? snap.data() : null;
+// Compare in the transaction so a delayed write cannot replace a higher
+// record set on another device. Retain every mode for bodyweight movements.
+async function updateCloudRecord(exerciseName, update) {
+    const ref = doc(db, "users", uid(), "prs", exerciseName);
+    return runTransaction(db, async transaction => {
+        const snapshot = await transaction.get(ref);
+        const prev = snapshot.exists() ? snapshot.data() : null;
+        const { next, changed, isNewPR } = update(prev, getExerciseLoadCategory(exerciseName));
+        if (changed) transaction.set(ref, next, { merge: true });
+        return { prev, next, isNewPR };
+    });
+}
 
-        const isNewPR =
-            !prev ||
-            weightKg > prev.weightKg ||
-            (weightKg === prev.weightKg && reps > prev.reps);
+export const fsMergePR = (exerciseName, local) =>
+    updateCloudRecord(exerciseName, (remote, category) => ({
+        next: mergeRecord(local, remote, category), changed: true, isNewPR: false,
+    }));
 
-        if (isNewPR) {
-            const next = { weightKg, reps, date: new Date().toISOString() };
-            await setDoc(ref, next);
-            return { isNewPR: true, prev, next };
-        }
-        return { isNewPR: false, prev, next: prev };
-    } catch (e) {
-        console.error("[Firestore] tryUpdatePR error", e);
-        return { isNewPR: false, prev: null, next: null };
-    }
-};
+export const fsTryUpdatePR = (exerciseName, weightKg, reps, options = {}) =>
+    updateCloudRecord(exerciseName, (previous, category) => compareRecord(previous, {
+        ...options, weightKg, reps, date: options.date || new Date().toISOString(),
+    }, category));
 
 // ─── Body Stats ────────────────────────────────────────────────────────────────
 

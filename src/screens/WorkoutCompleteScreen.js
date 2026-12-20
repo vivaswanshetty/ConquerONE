@@ -1,3 +1,4 @@
+import { formatRecord } from "../utils/personalRecords";
 import MetricText from "../components/MetricText";
 import RecordBurst, { gold } from "../components/RecordBurst";
 import React, { useEffect, useRef, useState } from "react";
@@ -313,7 +314,7 @@ export default function WorkoutCompleteScreen({ navigation, route }) {
                                         <Text style={styles.prName} numberOfLines={1}>{pr.name}</Text>
                                         <View style={styles.prValBox}>
                                             <Text adjustsFontSizeToFit numberOfLines={1} style={styles.prVal}>
-                                                {pr.durationSec ? `${pr.durationSec}s` : [pr.weightKg > 0 && `${pr.weightKg}kg`, pr.reps > 0 && `${pr.reps} reps`].filter(Boolean).join(" · ")}
+                                                {formatRecord(pr)}
                                             </Text>
                                         </View>
                                     </View>
@@ -414,7 +415,7 @@ export default function WorkoutCompleteScreen({ navigation, route }) {
                                     <View key={i} style={styles.shareCardPRRow}>
                                         <Text style={styles.shareCardPRName} numberOfLines={1}>{pr.name}</Text>
                                         <Text style={styles.shareCardPRVal}>
-                                            {pr.durationSec ? `${pr.durationSec}s` : [pr.weightKg > 0 && `${pr.weightKg}kg`, pr.reps > 0 && `${pr.reps} reps`].filter(Boolean).join(" · ")}
+                                            {formatRecord(pr)}
                                         </Text>
                                     </View>
                                 ))}

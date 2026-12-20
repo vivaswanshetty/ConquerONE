@@ -1,3 +1,4 @@
+import { compareRecord, mergeRecord } from "./personalRecords";
 import { dayKey, daysExcused, streakAfterWorkout, calculateStreakFromHistory, updateFreezeLog } from "./streak";
 export { calculateStreakFromHistory };
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -19,7 +20,7 @@ import {
     fsGetLastWorkoutDate,
     fsClearHistory,
     fsGetPRRecords,
-    fsTryUpdatePR,
+    fsMergePR,
     fsGetBodyStats,
     fsSaveBodyStat,
     fsUpdateStreak,
@@ -284,21 +285,16 @@ const saveManualWorkoutLocal = async ({
     if (Array.isArray(exercises)) {
         for (const ex of exercises) {
             const exName = ex.name || ex.exerciseName;
-            if (exName && Array.isArray(ex.logs)) {
-                for (const log of ex.logs) {
-                    const weight = parseFloat(log.weight) || 0;
-                    const reps = parseInt(log.reps, 10) || 0;
-                    if (weight > 0 && reps > 0) {
-                        try {
-                            const prRes = await tryUpdatePR(exName, weight, reps);
-                            if (prRes && prRes.isNewPR) {
-                                prsBroken.push({ exerciseName: exName, weight, reps });
-                            }
-                        } catch (e) {
-                            console.warn("PR check error for manual log:", e);
-                        }
-                    }
-                }
+            const logs = ex.loggedSets || ex.logs;
+            if (!exName || ex.skipped || !Array.isArray(logs)) continue;
+            for (const log of logs) {
+                if (!log || log.skipped || log.completed === false) continue;
+                const weight = Number(log.weightKg ?? log.weight ?? 0);
+                const reps = Number(log.reps || 0);
+                // The just-saved workout is already in the cache. Compare with
+                // the original history so the set cannot compete with itself.
+                const result = await tryUpdatePR(exName, weight, reps, { ...log, date: completedAt }, history);
+                if (result.isNewPR) prsBroken.push({ exerciseName: exName, weight, reps });
             }
         }
     }
@@ -525,130 +521,43 @@ export const getPRRecordsLocal = async () => {
     }
 };
 
-export const getPRRecords = async () => {
-    try {
-        if (hasCloudSession()) {
-            try {
-                const cloudPRs = await fsGetPRRecords();
-                if (cloudPRs && Object.keys(cloudPRs).length > 0) {
-                    _memCache.prRecords = cloudPRs;
-                    await AsyncStorage.setItem(KEYS.PR_RECORDS, JSON.stringify(cloudPRs));
-                }
-                return cloudPRs;
-            } catch (e) {
-                console.warn("[Storage] Cloud PR fetch failed. Falling back to local storage.", e?.message);
-            }
-        }
+async function persistRecords(records) {
+    _memCache.prRecords = records;
+    await AsyncStorage.setItem(KEYS.PR_RECORDS, JSON.stringify(records));
+}
 
-        return await getPRRecordsLocal();
-    } catch {
-        return {};
+export const getPRRecords = async () => {
+    if (!hasCloudSession()) return getPRRecordsLocal();
+    try {
+        const cloud = await fsGetPRRecords();
+        const local = await getPRRecordsLocal();
+        if (!cloud || !Object.keys(cloud).length) return local;
+        const merged = { ...local };
+        for (const [name, remote] of Object.entries(cloud)) {
+            merged[name] = mergeRecord(local[name], remote, getExerciseLoadCategory(name));
+        }
+        await persistRecords(merged);
+        return merged;
+    } catch (e) {
+        console.warn("[Storage] Could not refresh records", e?.message);
+        return getPRRecordsLocal();
     }
 };
 
-/**
- * Attempt to save a new PR for an exercise.
- * Supports multi-type tracking (free weight, machine, weighted bodyweight, bodyweight reps, assisted, timed)
- * while preserving backwards compatibility.
- * Returns { isNewPR: bool, prev, next }.
- */
-export const tryUpdatePR = async (exerciseName, weightKg, reps, options = {}) => {
+export const tryUpdatePR = async (exerciseName, weightKg, reps, options = {}, priorHistory = null) => {
     try {
-        if (hasCloudSession()) {
-            try {
-                fsTryUpdatePR(exerciseName, weightKg, reps).catch(() => {});
-            } catch (e) {
-                console.warn("[Storage] Cloud PR save failed. Falling back to local storage.", e?.message);
-            }
-        }
-
+        const history = priorHistory ?? await readLocalHistory();
         const records = await getPRRecordsLocal();
         const prev = records[exerciseName] || null;
-        const today = new Date().toISOString();
-        const { loadType, bodyweightKg, durationSec } = options;
-        const exCategory = getExerciseLoadCategory(exerciseName);
-        const effectiveType = loadType || (exCategory === "bodyweight" ? (weightKg > 0 ? "weighted_bodyweight" : "bodyweight") : exCategory);
-
-        let isNewPR = false;
-        let updatedRecord = prev ? { ...prev } : { category: exCategory };
-
-        if (effectiveType === "weighted_bodyweight") {
-            const prevBest = prev?.bestWeightedBW;
-            if (!prevBest || weightKg > (prevBest.addedWeightKg || 0) || (weightKg === (prevBest.addedWeightKg || 0) && reps > (prevBest.reps || 0))) {
-                isNewPR = true;
-                updatedRecord.bestWeightedBW = {
-                    addedWeightKg: weightKg,
-                    reps,
-                    totalSystemLoadKg: typeof bodyweightKg === "number" ? bodyweightKg + weightKg : null,
-                    date: today,
-                };
-            }
-        } else if (effectiveType === "bodyweight") {
-            const prevBest = prev?.bestBodyweightReps;
-            if (!prevBest || reps > (prevBest.reps || 0)) {
-                isNewPR = true;
-                updatedRecord.bestBodyweightReps = {
-                    reps,
-                    bodyweightKg: typeof bodyweightKg === "number" ? bodyweightKg : null,
-                    date: today,
-                };
-            }
-        } else if (effectiveType === "machine") {
-            const prevBest = prev?.bestMachine;
-            if (!prevBest || weightKg > (prevBest.weightKg || 0) || (weightKg === (prevBest.weightKg || 0) && reps > (prevBest.reps || 0))) {
-                isNewPR = true;
-                const estimated1RM = (weightKg > 0 && reps >= 1 && reps <= 12) ? parseFloat((weightKg * (1 + reps / 30)).toFixed(1)) : null;
-                updatedRecord.bestMachine = {
-                    weightKg,
-                    reps,
-                    estimated1RM,
-                    date: today,
-                };
-            }
-        } else if (effectiveType === "timed") {
-            const dur = durationSec || reps || 30;
-            const prevBest = prev?.bestTimedDurationSec;
-            if (!prevBest || dur > (prevBest.durationSec || 0)) {
-                isNewPR = true;
-                updatedRecord.bestTimedDurationSec = {
-                    durationSec: dur,
-                    date: today,
-                };
-            }
-        } else {
-            // free_weight
-            const prevBest = prev?.bestFreeWeight;
-            if (!prevBest || weightKg > (prevBest.weightKg || 0) || (weightKg === (prevBest.weightKg || 0) && reps > (prevBest.reps || 0))) {
-                isNewPR = true;
-                const estimated1RM = (weightKg > 0 && reps >= 1 && reps <= 12) ? parseFloat((weightKg * (1 + reps / 30)).toFixed(1)) : null;
-                updatedRecord.bestFreeWeight = {
-                    weightKg,
-                    reps,
-                    estimated1RM,
-                    date: today,
-                };
+        const sample = { ...options, weightKg, reps, date: options.date || new Date().toISOString() };
+        const { isNewPR, changed, next } = compareRecord(prev, sample, getExerciseLoadCategory(exerciseName), history, exerciseName);
+        if (changed) {
+            await persistRecords({ ...records, [exerciseName]: next });
+            if (hasCloudSession()) {
+                fsMergePR(exerciseName, next).catch(e => console.warn("[Storage] PR sync failed", e?.message));
             }
         }
-
-        // Maintain top-level backward compatibility
-        const prevWeight = prev?.weightKg || 0;
-        const prevReps = prev?.reps || 0;
-        if (!prev || weightKg > prevWeight || (weightKg === prevWeight && reps > prevReps)) {
-            updatedRecord.weightKg = weightKg;
-            updatedRecord.reps = reps;
-            updatedRecord.date = today;
-            isNewPR = true;
-        }
-
-        if (isNewPR) {
-            records[exerciseName] = updatedRecord;
-            _memCache.prRecords = records;
-            await AsyncStorage.setItem(KEYS.PR_RECORDS, JSON.stringify(records));
-            triggerAutoSync();
-            return { isNewPR: true, prev, next: updatedRecord };
-        }
-
-        return { isNewPR: false, prev, next: prev };
+        return { isNewPR, prev, next };
     } catch (e) {
         console.error("tryUpdatePR error", e);
         return { isNewPR: false, prev: null, next: null };

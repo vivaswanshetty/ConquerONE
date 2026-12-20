@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { COLORS, FONTS, SPACING, RADIUS, FAMILY } from "../utils/theme";
 import { saveWorkoutComplete, formatDuration, tryUpdatePR, getPRRecords, getWorkoutHistory, saveActiveWorkoutSession, getActiveWorkoutSession, clearActiveWorkoutSession, getLatestUserBodyweight, getActiveProgram } from "../utils/storage";
-import { getWorkoutDayTargets, evaluateCompletedSetFeedback } from "../utils/analytics";
+import { getWorkoutDayTargets } from "../utils/analytics";
 import { syncAndroidWidget } from "../utils/widgetSync";
 import { scheduleRestNotification, cancelNotification } from "../utils/notifications";
 import { getSettings, estimateCalories, displayWeight } from "../utils/settings";
@@ -150,7 +150,7 @@ function RingTimer({ progress, isWork, size, stroke, timeLeft, isRunning = false
 }
 
 /* ── PR Logging Modal ─────────────────────────────────────── */
-function PRModal({ visible, exerciseName, onClose, onSave, onSkip, weightUnit = "kg", initialWeight = "", initialReps = "", userBodyweight = null, targetInfo = null }) {
+function PRModal({ visible, exerciseName, onClose, onSave, onSkip, weightUnit = "kg", initialWeight = "", initialReps = "", initialMode, userBodyweight = null, targetInfo = null }) {
     const [weight, setWeight] = useState("");
     const [reps, setReps] = useState("");
     const [bwMode, setBwMode] = useState("bodyweight"); // "bodyweight" | "weighted" | "assisted"
@@ -159,14 +159,17 @@ function PRModal({ visible, exerciseName, onClose, onSave, onSkip, weightUnit = 
     const exCategory = useMemo(() => getExerciseLoadCategory(exerciseName), [exerciseName]);
     const isBW = useMemo(() => exCategory === "bodyweight" || isBodyweightMovement(exerciseName), [exCategory, exerciseName]);
     const isTimed = useMemo(() => exCategory === "timed", [exCategory]);
+    const usesPounds = weightUnit === "lbs" && !isTimed;
+    const startingWeight = usesPounds && Number(initialWeight) > 0
+        ? (Number(initialWeight) * 2.20462).toFixed(1) : String(initialWeight ?? "");
 
     useEffect(() => {
         if (visible) {
-            setWeight(initialWeight !== undefined && initialWeight !== null ? String(initialWeight) : "");
+            setWeight(startingWeight);
             setReps(initialReps !== undefined && initialReps !== null ? String(initialReps) : "");
             if (isBW) {
                 if (initialWeight !== "" && Number(initialWeight) > 0) {
-                    setBwMode("weighted");
+                    setBwMode(initialMode === "assisted_bodyweight" ? "assisted" : "weighted");
                 } else {
                     setBwMode("bodyweight");
                 }
@@ -175,11 +178,24 @@ function PRModal({ visible, exerciseName, onClose, onSave, onSkip, weightUnit = 
         } else {
             scaleAnim.setValue(0.92);
         }
-    }, [visible, initialWeight, initialReps, isBW]);
+    }, [visible, initialWeight, startingWeight, initialReps, initialMode, isBW]);
+
+    const noLoad = isTimed || (isBW && bwMode === "bodyweight");
+    const numWeight = noLoad ? 0 : Number(weight.replace(",", "."));
+    const canSave = Number.isInteger(Number(reps)) && Number(reps) > 0 &&
+        Number.isFinite(numWeight) && numWeight >= 0 && (!isBW || noLoad || numWeight > 0);
+
+    // A rounded pounds prefill must round-trip to the original kg exactly.
+    const inputLoad = Number.isFinite(numWeight) ? numWeight : 0;
+    const weightKg = usesPounds && inputLoad > 0
+        ? (inputLoad === Number(startingWeight) ? Number(initialWeight) : Number((inputLoad / 2.20462).toFixed(3)))
+        : inputLoad;
+    const formatLoad = kg => displayWeight(Number(kg.toFixed(3)), weightUnit);
 
     const handleSave = () => {
-        const w = parseFloat(weight) || 0;
-        const r = parseInt(reps, 10) || 0;
+        if (!canSave) return;
+        const w = weightKg;
+        const r = Number(reps);
         
         let loadType = "free_weight";
         let totalSystemLoadKg = null;
@@ -215,7 +231,7 @@ function PRModal({ visible, exerciseName, onClose, onSave, onSkip, weightUnit = 
             bodyweightKg: typeof userBodyweight === "number" ? userBodyweight : null,
             totalSystemLoadKg,
             effectiveLoadKg,
-            durationSec: isTimed ? (r > 0 ? r : (w > 0 ? w : 30)) : null,
+            durationSec: isTimed ? r : null,
             completed: true,
             skipped: false,
         };
@@ -239,8 +255,6 @@ function PRModal({ visible, exerciseName, onClose, onSave, onSkip, weightUnit = 
             onClose();
         }
     };
-
-    const numWeight = parseFloat(weight) || 0;
 
     return (
         <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -295,7 +309,7 @@ function PRModal({ visible, exerciseName, onClose, onSave, onSkip, weightUnit = 
                                         </View>
                                     ) : initialWeight !== "" && Number(initialWeight) > 0 ? (
                                         <Text style={pm.targetText}>
-                                            TARGET OVERLOAD: {initialWeight} {weightUnit.toUpperCase()} × {initialReps} REPS
+                                            TARGET OVERLOAD: {startingWeight} {weightUnit.toUpperCase()} × {initialReps} REPS
                                         </Text>
                                     ) : getSuggestedWeight(exerciseName) ? (
                                         <Text style={pm.suggestedText}>
@@ -354,23 +368,13 @@ function PRModal({ visible, exerciseName, onClose, onSave, onSkip, weightUnit = 
                             {isBW && (
                                 <View style={pm.systemLoadBanner}>
                                     <Ionicons name="information-circle-outline" size={14} color={COLORS.textSub} />
-                                    {bwMode === "bodyweight" ? (
-                                        <Text style={pm.systemLoadText}>
-                                            {typeof userBodyweight === "number" ? `Bodyweight: ${userBodyweight} kg` : "Bodyweight not recorded"}
-                                        </Text>
-                                    ) : bwMode === "weighted" ? (
-                                        <Text style={pm.systemLoadText}>
-                                            {typeof userBodyweight === "number" 
-                                                ? `BW: ${userBodyweight} kg + ${numWeight} kg = Total Load: ${userBodyweight + numWeight} kg`
-                                                : `Added: +${numWeight} kg (Total: +${numWeight} kg + BW)`}
-                                        </Text>
-                                    ) : (
-                                        <Text style={pm.systemLoadText}>
-                                            {typeof userBodyweight === "number"
-                                                ? `BW: ${userBodyweight} kg - ${numWeight} kg = Eff Load: ${Math.max(0, userBodyweight - numWeight)} kg`
-                                                : `Assistance: -${numWeight} kg (BW not recorded)`}
-                                        </Text>
-                                    )}
+                                    <Text style={pm.systemLoadText}>
+                                        {typeof userBodyweight === "number"
+                                            ? bwMode === "bodyweight" ? `Bodyweight · ${formatLoad(userBodyweight)}`
+                                                : bwMode === "weighted" ? `Total load · ${formatLoad(userBodyweight + weightKg)}`
+                                                    : `Effective load · ${formatLoad(Math.max(0, userBodyweight - weightKg))}`
+                                            : "Bodyweight not recorded"}
+                                    </Text>
                                 </View>
                             )}
 
@@ -379,7 +383,7 @@ function PRModal({ visible, exerciseName, onClose, onSave, onSkip, weightUnit = 
                                 {(!isBW || bwMode !== "bodyweight") && !isTimed && (
                                     <View style={pm.inputGroup}>
                                         <Text style={pm.inputLabel}>
-                                            {isBW && bwMode === "weighted" ? "ADDED WEIGHT (KG)" : isBW && bwMode === "assisted" ? "ASSISTANCE (KG)" : exCategory === "machine" ? `STACK (${weightUnit.toUpperCase()})` : `WEIGHT (${weightUnit.toUpperCase()})`}
+                                            {isBW && bwMode === "weighted" ? `ADDED WEIGHT (${weightUnit.toUpperCase()})` : isBW && bwMode === "assisted" ? `ASSISTANCE (${weightUnit.toUpperCase()})` : exCategory === "machine" ? `STACK (${weightUnit.toUpperCase()})` : `WEIGHT (${weightUnit.toUpperCase()})`}
                                         </Text>
                                         <View style={pm.inputBox}>
                                             <TextInput
@@ -433,7 +437,7 @@ function PRModal({ visible, exerciseName, onClose, onSave, onSkip, weightUnit = 
                                 </View>
                             </View>
 
-                            <TouchableOpacity style={[pm.saveBtn, { backgroundColor: COLORS.primary }]} onPress={handleSave} activeOpacity={0.85}>
+                            <TouchableOpacity disabled={!canSave} style={[pm.saveBtn, { backgroundColor: COLORS.primary, opacity: canSave ? 1 : 0.45 }]} onPress={handleSave} activeOpacity={0.85}>
                                 <Text style={pm.saveBtnText}>SAVE PERFORMANCE</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={pm.skipBtn} onPress={handleSkip} activeOpacity={0.7}>
@@ -597,7 +601,7 @@ const pm = StyleSheet.create({
 });
 
 /* ── PR Toast ─────────────────────────────────────────────── */
-function PRToast({ visible, durationSec, eventId, exerciseName, weightKg, reps, weightUnit, onDismiss, onPauseTimer, onResumeTimer, topOffset = 8 }) {
+function PRToast({ visible, durationSec, eventId, loadType, exerciseName, weightKg, reps, weightUnit, onDismiss, onPauseTimer, onResumeTimer, topOffset = 8 }) {
     const insets = useSafeAreaInsets();
     const slideAnim = useRef(new Animated.Value(-120)).current;
     const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -699,114 +703,13 @@ function PRToast({ visible, durationSec, eventId, exerciseName, weightKg, reps, 
             />
             {visible && <RecordBurst key={eventId} />}
             <View style={pt.info}>
-                <Text style={[pt.label, { color: gold }]}>PERSONAL RECORD</Text>
+                <Text style={[pt.label, { color: gold }]}>{loadType === "assisted_bodyweight" ? "ASSISTED PR" : "PERSONAL RECORD"}</Text>
                 <Text style={pt.name} numberOfLines={1}>{(exerciseName || "EXERCISE").toUpperCase()}</Text>
             </View>
             <View style={pt.valBox}>
                 <Text style={pt.val}>{durationSec ? `${durationSec}s` : weightKg > 0 ? displayWeight(weightKg, weightUnit) : `${reps} reps`}</Text>
                 {!durationSec && weightKg > 0 && reps > 0 && <Text style={[pt.subVal, { color: gold }]}>{reps} REPS</Text>}
             </View>
-        </Animated.View>
-    );
-}
-
-/* ── Workout Logged / Feedback Toast ─────────────────────── */
-function FeedbackToast({ text, onDismiss, onPauseTimer, onResumeTimer, topOffset = 8 }) {
-    const insets = useSafeAreaInsets();
-    const slideAnim = useRef(new Animated.Value(-60)).current;
-    const opacityAnim = useRef(new Animated.Value(0)).current;
-    const panX = useRef(new Animated.Value(0)).current;
-
-    useEffect(() => {
-        panX.setValue(0);
-        Animated.parallel([
-            Animated.spring(slideAnim, { toValue: 0, useNativeDriver: false, tension: 85, friction: 9 }),
-            Animated.timing(opacityAnim, { toValue: 1, duration: 200, useNativeDriver: false }),
-        ]).start();
-    }, [text]);
-
-    const panResponder = useMemo(
-        () =>
-            PanResponder.create({
-                onStartShouldSetPanResponder: () => false,
-                onMoveShouldSetPanResponder: (_, gestureState) => {
-                    return Math.abs(gestureState.dx) > 10 && Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.2;
-                },
-                onMoveShouldSetPanResponderCapture: (_, gestureState) => {
-                    return Math.abs(gestureState.dx) > 10 && Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.2;
-                },
-                onPanResponderGrant: () => {
-                    onPauseTimer?.();
-                },
-                onPanResponderMove: (_, gestureState) => {
-                    panX.setValue(gestureState.dx);
-                },
-                onPanResponderTerminationRequest: () => false,
-                onPanResponderRelease: (_, gestureState) => {
-                    if (Math.abs(gestureState.dx) > 40 || Math.abs(gestureState.vx) > 0.3) {
-                        const targetX = Math.abs(gestureState.vx) > 0.3 ? (gestureState.vx > 0 ? 450 : -450) : (gestureState.dx > 0 ? 450 : -450);
-                        Animated.timing(panX, {
-                            toValue: targetX,
-                            duration: 160,
-                            useNativeDriver: false,
-                        }).start(() => {
-                            if (onDismiss) onDismiss();
-                        });
-                    } else {
-                        Animated.spring(panX, {
-                            toValue: 0,
-                            bounciness: 6,
-                            speed: 16,
-                            useNativeDriver: false,
-                        }).start();
-                        onResumeTimer?.();
-                    }
-                },
-                onPanResponderTerminate: () => {
-                    Animated.spring(panX, {
-                        toValue: 0,
-                        bounciness: 6,
-                        speed: 16,
-                        useNativeDriver: false,
-                    }).start();
-                    onResumeTimer?.();
-                },
-            }),
-        [onDismiss, onPauseTimer, onResumeTimer]
-    );
-
-    const swipeOpacity = panX.interpolate({
-        inputRange: [-180, 0, 180],
-        outputRange: [0, 1, 0],
-        extrapolate: "clamp",
-    });
-
-    const safeTop = Math.max(insets?.top || 0, 16) + topOffset;
-
-    return (
-        <Animated.View
-            {...panResponder.panHandlers}
-            style={[
-                styles.feedbackToastContainer,
-                {
-                    top: safeTop,
-                    opacity: Animated.multiply(opacityAnim, swipeOpacity),
-                    transform: [
-                        { translateY: slideAnim },
-                        { translateX: panX },
-                    ],
-                },
-            ]}
-        >
-            <LinearGradient
-                colors={["#1C1C22", "#0E0E12"]}
-                style={styles.feedbackToastGradient}
-            >
-                <View style={styles.feedbackToastIconBox}>
-                    <Ionicons name="sparkles" size={13} color="#00C853" />
-                </View>
-                <Text style={styles.feedbackToastText}>{text}</Text>
-            </LinearGradient>
         </Animated.View>
     );
 }
@@ -1069,7 +972,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const [prToast, setPRToast] = useState({ visible: false, exerciseName: "", weightKg: 0, reps: 0 });
     const [newPRsFound, setNewPRsFound] = useState([]);
     const [userBodyweight, setUserBodyweight] = useState(null);
-    const [feedbackToast, setFeedbackToast] = useState(null);
     const [activeProgram, setActiveProgram] = useState(null);
 
     useEffect(() => {
@@ -1124,7 +1026,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const hasStartedTimerRef = useRef(false);
     const fadeAnim = useRef(new Animated.Value(1)).current;
     const toastTimer = useRef(null);
-    const feedbackTimer = useRef(null);
     const setLoggingRef = useRef(true);
     const autoStartRef = useRef(true);   // mirrors settings.autoStartRest
     const settingsRef = useRef(settings);
@@ -1309,7 +1210,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             clearInterval(intervalRef.current);
             clearInterval(elapsedRef.current);
             clearTimeout(toastTimer.current);
-            clearTimeout(feedbackTimer.current);
             if (restNotifIdRef.current) cancelNotification(restNotifIdRef.current);
             try { deactivateKeepAwake(); } catch { }
         };
@@ -1480,10 +1380,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         try { await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch { }
     }, []);
 
-    const showPRToast = useCallback((exerciseName, weightKg, reps, durationSec) => {
-        clearTimeout(feedbackTimer.current);
-        setFeedbackToast(null);
-        setPRToast({ visible: true, exerciseName, weightKg, reps, durationSec, eventId: Date.now() });
+    const showPRToast = useCallback((exerciseName, weightKg, reps, durationSec, loadType) => {
+        setPRToast({ visible: true, exerciseName, weightKg, reps, durationSec, loadType, eventId: Date.now() });
         clearTimeout(toastTimer.current);
         toastTimer.current = setTimeout(() => {
             setPRToast(t => ({ ...t, visible: false }));
@@ -1503,22 +1401,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         clearTimeout(toastTimer.current);
         toastTimer.current = setTimeout(() => {
             setPRToast(t => ({ ...t, visible: false }));
-        }, 2800);
-    }, []);
-
-    const handleFeedbackDismiss = useCallback(() => {
-        clearTimeout(feedbackTimer.current);
-        setFeedbackToast(null);
-    }, []);
-
-    const pauseFeedbackTimer = useCallback(() => {
-        clearTimeout(feedbackTimer.current);
-    }, []);
-
-    const resumeFeedbackTimer = useCallback(() => {
-        clearTimeout(feedbackTimer.current);
-        feedbackTimer.current = setTimeout(() => {
-            setFeedbackToast(null);
         }, 2800);
     }, []);
 
@@ -1545,6 +1427,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 exIdx: finished.exIdx,
                 setNum: finished.set,
                 initialWeight: previous?.weightKg || "",
+                initialMode: previous?.loadType,
                 initialReps: finished.isReps
                     ? previous?.reps || finished.repRange?.match(/^\d+/)?.[0] || ""
                     : previous?.durationSec || finished.duration,
@@ -1788,6 +1671,19 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
         const { loadType, weightKg, reps, bodyweightKg, totalSystemLoadKg, effectiveLoadKg, durationSec } = payload;
 
+        handlePRToastDismiss();
+        const result = await tryUpdatePR(exerciseName, weightKg, reps, payload);
+        if (result.next) {
+            prRecordsRef.current = { ...prRecordsRef.current, [exerciseName]: result.next };
+        }
+        if (result.isNewPR) {
+            hapticNotify();
+            const record = { name: exerciseName, weightKg, reps, loadType, durationSec };
+            newPRsFoundRef.current = [...newPRsFoundRef.current, record];
+            setNewPRsFound(newPRsFoundRef.current);
+            if (!prModal.finalSet) showPRToast(exerciseName, weightKg, reps, durationSec, loadType);
+        }
+
         const currentLogged = loggedExercisesRef.current || [];
         const next = currentLogged.map((exItem, idx) => {
             if (idx === exIdx) {
@@ -1803,6 +1699,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                             effectiveLoadKg: effectiveLoadKg !== undefined ? effectiveLoadKg : s.effectiveLoadKg,
                             durationSec: durationSec !== undefined ? durationSec : s.durationSec,
                             completed: true,
+                            isPR: result.isNewPR,
                             skipped: false,
                         };
                     }
@@ -1830,47 +1727,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             });
         }
 
-        let isNewPRFound = false;
-        if ((weightKg && weightKg > 0) || (reps && reps > 0) || (durationSec && durationSec > 0)) {
-            const result = await tryUpdatePR(exerciseName, weightKg, reps, {
-                loadType,
-                bodyweightKg,
-                totalSystemLoadKg,
-                effectiveLoadKg,
-                durationSec,
-            });
-            if (result.isNewPR) {
-                isNewPRFound = true;
-                hapticNotify();
-                newPRsFoundRef.current = [...newPRsFoundRef.current, { name: exerciseName, weightKg, reps, loadType, durationSec }];
-                setNewPRsFound(newPRsFoundRef.current);
-                showPRToast(exerciseName, weightKg, reps, durationSec);
-                if (prRecordsRef.current) {
-                    prRecordsRef.current[exerciseName] = { weightKg, reps, loadType, totalSystemLoadKg };
-                }
-            }
-        }
-
-        if (prModal.finalSet) {
-            await completeWorkout();
-            return;
-        }
-
-        // Only evaluate instantaneous micro-feedback if this set was NOT a new PR (prevent dual overlapping banners)
-        if (!isNewPRFound) {
-            const currentTarget = workoutDayTargets?.exercises?.find(t => t.name === exerciseName)?.progression || workoutDayTargets?.exerciseTargets?.find(t => t.exerciseName === exerciseName);
-            const microFeedback = evaluateCompletedSetFeedback(payload, currentTarget, null);
-            if (microFeedback) {
-                clearTimeout(toastTimer.current);
-                setPRToast(t => ({ ...t, visible: false }));
-
-                setFeedbackToast({ text: microFeedback, id: Date.now() });
-                clearTimeout(feedbackTimer.current);
-                feedbackTimer.current = setTimeout(() => {
-                    setFeedbackToast(null);
-                }, 3800);
-            }
-        }
+        if (prModal.finalSet) await completeWorkout();
     };
 
     const handlePRSkip = (skipPayload) => {
@@ -1957,17 +1814,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         <View style={styles.container}>
             <StatusBar barStyle="light-content" backgroundColor="#000" translucent />
 
-            {/* Real-time Target Feedback Toast */}
-            {feedbackToast && (
-                <FeedbackToast
-                    text={feedbackToast.text}
-                    onDismiss={handleFeedbackDismiss}
-                    onPauseTimer={pauseFeedbackTimer}
-                    onResumeTimer={resumeFeedbackTimer}
-                    topOffset={8}
-                />
-            )}
-
             {/* PR Toast */}
             <PRToast
                 visible={prToast.visible}
@@ -1976,6 +1822,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 reps={prToast.reps}
                 durationSec={prToast.durationSec}
                 eventId={prToast.eventId}
+                loadType={prToast.loadType}
                 weightUnit={settings.weightUnit}
                 onDismiss={handlePRToastDismiss}
                 onPauseTimer={pausePRTimer}
@@ -1992,6 +1839,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 onSkip={handlePRSkip}
                 weightUnit={settings.weightUnit}
                 initialWeight={prModal.initialWeight}
+                initialMode={prModal.initialMode}
                 initialReps={prModal.initialReps}
                 userBodyweight={userBodyweight}
                 targetInfo={workoutDayTargets?.exercises?.find(t => t.name === prModal.exerciseName)?.progression || workoutDayTargets?.exerciseTargets?.find(t => t.exerciseName === prModal.exerciseName)}
@@ -2347,43 +2195,6 @@ const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: COLORS.bg },
     scroll: { paddingBottom: 100 },
 
-    feedbackToastContainer: {
-        position: "absolute",
-        left: 20,
-        right: 20,
-        alignItems: "center",
-        zIndex: 9999,
-    },
-    feedbackToastGradient: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: RADIUS.pill,
-        borderWidth: 1,
-        borderColor: "rgba(0, 200, 83, 0.4)",
-        backgroundColor: "#16161A",
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.5,
-        shadowRadius: 10,
-        elevation: 10,
-    },
-    feedbackToastIconBox: {
-        width: 22,
-        height: 22,
-        borderRadius: 11,
-        backgroundColor: "rgba(0, 200, 83, 0.15)",
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    feedbackToastText: {
-        fontFamily: FAMILY.monoBold,
-        fontSize: 12,
-        color: "#FFFFFF",
-        letterSpacing: 0.5,
-    },
 
     topBar: {
         flexDirection: "row", alignItems: "center", justifyContent: "space-between",

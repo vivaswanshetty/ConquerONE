@@ -274,7 +274,9 @@ function StatInput({ label, unit, value, onChangeText }) {
 /* ── Categorized PR Row Component ─────────────────────────────── */
 function CategorizedPRCard({ record, weightUnit = "kg" }) {
     const { exerciseName, muscleGroup, category, weightKg, addedWeightKg, reps, durationSec, totalSystemLoadKg, effectiveLoadKg, bodyweightKg, date } = record;
-    const dateStr = date ? new Date(date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "RECORDED";
+    const recorded = new Date(date?.seconds != null ? date.seconds * 1000
+        : /^\d{4}-\d{2}-\d{2}$/.test(date) ? date + "T00:00:00" : date);
+    const dateStr = date && Number.isFinite(recorded.getTime()) ? recorded.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "RECORDED";
 
     let primaryText = "";
     let subText = "";
@@ -353,6 +355,7 @@ const PR_CATEGORIES = [
     { id: "free_weight", label: "FREE WEIGHT" },
     { id: "machine", label: "MACHINE" },
     { id: "weighted_bodyweight", label: "WEIGHTED BW" },
+    { id: "assisted_bodyweight", label: "ASSISTED" },
     { id: "bodyweight", label: "BODYWEIGHT" },
     { id: "timed", label: "TIMED" },
 ];

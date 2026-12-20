@@ -411,6 +411,7 @@ export const getAllCategorizedPRs = (history = [], prRecords = {}, latestBodywei
     const registry = {
         free_weight: [],
         weighted_bodyweight: [],
+        assisted_bodyweight: [],
         bodyweight: [],
         machine: [],
         timed: [],
@@ -447,7 +448,10 @@ export const getAllCategorizedPRs = (history = [], prRecords = {}, latestBodywei
                         date: record.bestBodyweightReps.date,
                     });
                 }
-                if (!record.bestWeightedBW && !record.bestBodyweightReps) {
+                if (record.bestAssisted) {
+                    registry.assisted_bodyweight.push({ exerciseName: exName, muscleGroup: muscle, ...record.bestAssisted });
+                }
+                if (!record.bestWeightedBW && !record.bestBodyweightReps && !record.bestAssisted) {
                     // Fallback to legacy record
                     if (record.weightKg > 0) {
                         registry.weighted_bodyweight.push({

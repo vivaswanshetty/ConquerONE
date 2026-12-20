@@ -102,11 +102,12 @@ function findExercise(query, exercises) {
 
 function personalBest(record, unit) {
     const best = record?.bestTimedDurationSec || record?.bestMachine || record?.bestFreeWeight
-        || record?.bestWeightedBW || record?.bestBodyweightReps || record;
+        || record?.bestWeightedBW || record?.bestBodyweightReps || record?.bestAssisted || record;
     if (!best) return "";
     if (best.durationSec) return best.durationSec + "s";
     const kg = best.addedWeightKg ?? best.weightKg;
-    const load = kg > 0 && (best.addedWeightKg ? "+" : "") + weight(kg, unit);
+    const load = kg > 0 && (best.addedWeightKg ? "+" : "") + weight(kg, unit)
+        + (best === record.bestAssisted || best.loadType === "assisted_bodyweight" ? " assistance" : "");
     return [load, best.reps && plural(best.reps, "rep")].filter(Boolean).join(" × ");
 }
 

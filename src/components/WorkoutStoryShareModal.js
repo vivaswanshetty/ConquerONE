@@ -1,3 +1,4 @@
+import { formatRecord } from "../utils/personalRecords";
 import React, { useRef, useState } from "react";
 import {
     View, Text, TouchableOpacity, StyleSheet, Modal,
@@ -178,7 +179,7 @@ export default function WorkoutStoryShareModal({
                                                 <Text style={styles.prCalloutTitle}>NEW PERSONAL RECORD BROKEN</Text>
                                             </View>
                                             <Text style={styles.prCalloutItem} numberOfLines={1}>
-                                                {newPRs[0].name} · {newPRs[0].weightKg}kg × {newPRs[0].reps} reps
+                                                {newPRs[0].name} · {formatRecord(newPRs[0])}
                                             </Text>
                                         </View>
                                     ) : null}
