@@ -16,6 +16,7 @@ import {
     query, orderBy, limit, serverTimestamp, increment,
     writeBatch,
 } from "firebase/firestore";
+import { dayKey, streakAfterWorkout, calculateStreakFromHistory } from "./streak";
 import { auth, db } from "./firebase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -33,93 +34,15 @@ const subCol = (name) => collection(db, "users", uid(), name);
 
 // ─── Workout History ───────────────────────────────────────────────────────────
 
-const areAllInterveningDaysExcused = (startDateStr, endDateStr, freezeDates = []) => {
-    if (!startDateStr || !endDateStr) return true;
-    const [sy, sm, sd] = startDateStr.split("-").map(Number);
-    const [ey, em, ed] = endDateStr.split("-").map(Number);
-    if (!sy || !sm || !sd || !ey || !em || !ed) return true;
-
-    const startUtc = Date.UTC(sy, sm - 1, sd);
-    const endUtc = Date.UTC(ey, em - 1, ed);
-
-    const diffDays = Math.round((endUtc - startUtc) / 86400000);
-    if (diffDays <= 1) return true;
-
-    for (let i = 1; i < diffDays; i++) {
-        const check = new Date(startUtc + i * 86400000);
-        const isSunday = check.getUTCDay() === 0;
-        const checkDateStr = check.toISOString().split("T")[0];
-        const isFrozen = freezeDates.includes(checkDateStr);
-
-        if (!isSunday && !isFrozen) {
-            return false;
-        }
-    }
-    return true;
-};
-
-export const calculateStreakFromHistory = (history = [], freezeDates = []) => {
-    if (!history || history.length === 0) return 0;
-
-    const dateSet = new Set();
-    history.forEach((h) => {
-        if (h.date) {
-            dateSet.add(h.date);
-        } else if (h.completedAt) {
-            const d = typeof h.completedAt === "object" && h.completedAt.seconds
-                ? new Date(h.completedAt.seconds * 1000)
-                : new Date(h.completedAt);
-            if (!isNaN(d.getTime())) {
-                dateSet.add(d.toISOString().split("T")[0]);
-            }
-        }
-    });
-
-    const sortedDates = Array.from(dateSet).sort();
-    if (sortedDates.length === 0) return 0;
-
-    const todayStr = new Date().toISOString().split("T")[0];
-    const latestDateStr = sortedDates[sortedDates.length - 1];
-
-    const [ly, lm, ld] = latestDateStr.split("-").map(Number);
-    const [ty, tm, td] = todayStr.split("-").map(Number);
-    const latestUtc = Date.UTC(ly, lm - 1, ld);
-    const todayUtc = Date.UTC(ty, tm - 1, td);
-    const daysSinceLatest = Math.round((todayUtc - latestUtc) / 86400000);
-
-    if (daysSinceLatest > 1 && !areAllInterveningDaysExcused(latestDateStr, todayStr, freezeDates)) {
-        return 0;
-    }
-
-    let streak = 1;
-    for (let i = sortedDates.length - 1; i > 0; i--) {
-        const curr = sortedDates[i];
-        const prev = sortedDates[i - 1];
-        const [cy, cm, cd] = curr.split("-").map(Number);
-        const [py, pm, pd] = prev.split("-").map(Number);
-        const currUtc = Date.UTC(cy, cm - 1, cd);
-        const prevUtc = Date.UTC(py, pm - 1, pd);
-        const diff = Math.round((currUtc - prevUtc) / 86400000);
-
-        if (diff === 0) {
-            // Same day, continue
-        } else if (diff === 1 || areAllInterveningDaysExcused(prev, curr, freezeDates)) {
-            streak += 1;
-        } else {
-            break;
-        }
-    }
-
-    return streak;
-};
+export { calculateStreakFromHistory };
 
 /**
  * Save a completed workout session and update streak + total count.
  * This is the Firestore equivalent of `saveWorkoutComplete` in storage.js.
  */
-export const fssaveWorkoutComplete = async (day, target, durationSec, exercises = []) => {
+export const fssaveWorkoutComplete = async (day, target, durationSec, exercises = [], protectedDates = []) => {
     try {
-        const today = new Date().toISOString().split("T")[0];
+        const today = dayKey();
 
         // 1. Add workout to history subcollection
         await addDoc(subCol("history"), {
@@ -135,36 +58,8 @@ export const fssaveWorkoutComplete = async (day, target, durationSec, exercises 
         const snap = await getDoc(userDoc());
         const data = snap.exists() ? snap.data() : {};
         const lastDate = data.lastWorkoutDate || null;
-        const lastFreeze = data.lastFreezeDate || null;
-        let streak = data.streak || 0;
-        const freezeDates = [lastFreeze].filter(Boolean);
-
-        if (lastDate === today) {
-            // same day workout — keep current streak
-        } else {
-            const prevFreezeBeforeToday = lastFreeze && lastFreeze < today ? lastFreeze : null;
-            const prevWorkoutBeforeToday = lastDate && lastDate < today ? lastDate : null;
-
-            const previousActivityDate = (prevFreezeBeforeToday && (!prevWorkoutBeforeToday || prevFreezeBeforeToday > prevWorkoutBeforeToday))
-                ? prevFreezeBeforeToday
-                : prevWorkoutBeforeToday;
-
-            if (previousActivityDate) {
-                const [py, pm, pd] = previousActivityDate.split("-").map(Number);
-                const [ty, tm, td] = today.split("-").map(Number);
-                const prevUtc = Date.UTC(py, pm - 1, pd);
-                const todayUtc = Date.UTC(ty, tm - 1, td);
-                const diff = Math.round((todayUtc - prevUtc) / 86400000);
-
-                if (diff === 1 || areAllInterveningDaysExcused(previousActivityDate, today, freezeDates)) {
-                    streak = (streak > 0 ? streak : 0) + 1;
-                } else {
-                    streak = 1;
-                }
-            } else {
-                streak = 1;
-            }
-        }
+        const freezeDates = [...protectedDates, data.lastFreezeDate].filter(Boolean);
+        const streak = streakAfterWorkout(data.streak || 0, lastDate, today, freezeDates);
 
         let multiplier = 1.0;
         let xpGained = 10;
@@ -211,10 +106,10 @@ export const fssaveManualWorkout = async ({
     exercises = [],
     notes = "",
     caloriesBurned = 0,
-}) => {
+}, protectedDates = []) => {
     try {
-        const workoutDateStr = date || new Date().toISOString().split("T")[0];
-        const isToday = workoutDateStr === new Date().toISOString().split("T")[0];
+        const workoutDateStr = date || dayKey();
+        const isToday = workoutDateStr === dayKey();
         const completedAt = isToday
             ? new Date()
             : new Date(`${workoutDateStr}T12:00:00.000Z`);
@@ -236,7 +131,7 @@ export const fssaveManualWorkout = async ({
         const snap = await getDoc(userDoc());
         const data = snap.exists() ? snap.data() : {};
         const lastFreeze = data.lastFreezeDate || null;
-        const freezeDates = [lastFreeze].filter(Boolean);
+        const freezeDates = [...protectedDates, lastFreeze].filter(Boolean);
 
         const q = query(subCol("history"), orderBy("completedAt", "desc"), limit(100));
         const histSnap = await getDocs(q);

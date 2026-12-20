@@ -1,3 +1,4 @@
+import FormGuide from "../components/FormGuide";
 import React, { useState, useCallback, useEffect, useMemo } from "react";
 import {
     View, Text, ScrollView, TouchableOpacity, StyleSheet,
@@ -174,11 +175,8 @@ export default function WorkoutDetailScreen({ navigation, route }) {
                                 <View style={[styles.heroDayBadge, { borderColor: `${muscleColor}4D`, backgroundColor: `${muscleColor}1A` }]}>
                                     <View style={[styles.heroDayDot, { backgroundColor: isCompletedToday ? "#30D158" : muscleColor }]} />
                                     <Text style={[styles.heroDayBadgeText, { color: muscleColor }]}>
-                                        DAY 0{day.day} PROTOCOL
+                                        DAY 0{day.day}
                                     </Text>
-                                </View>
-                                <View style={styles.heroSplitBadge}>
-                                    <Text style={styles.heroSplitBadgeText}>6-DAY SPLIT</Text>
                                 </View>
                                 {isCompletedToday && (
                                     <View style={[styles.heroSplitBadge, { borderColor: "rgba(48, 209, 88, 0.4)", backgroundColor: "rgba(48, 209, 88, 0.12)" }]}>
@@ -192,11 +190,6 @@ export default function WorkoutDetailScreen({ navigation, route }) {
                                 {day.target.toUpperCase()}
                             </Text>
 
-                            <Text style={styles.heroSub}>
-                                {isCompletedToday
-                                    ? `Session finished today • Tap below to hit again`
-                                    : `Complete session blueprint • ${day.exercises.length} structured movements`}
-                            </Text>
                         </View>
                     </ImageBackground>
                 </View>
@@ -260,10 +253,7 @@ export default function WorkoutDetailScreen({ navigation, route }) {
                 <View style={styles.sectionHeader}>
                     <View style={styles.sectionTitleRow}>
                         <View style={styles.sectionAccentLine} />
-                        <Text style={styles.sectionLabel}>EXERCISE BLUEPRINT</Text>
-                    </View>
-                    <View style={styles.sectionCountBadge}>
-                        <Text style={styles.sectionCountText}>{day.exercises.length} MOVEMENTS</Text>
+                        <Text style={styles.sectionLabel}>EXERCISES</Text>
                     </View>
                 </View>
 
@@ -354,6 +344,9 @@ function MetaItem({ icon, val, label, accentColor }) {
 
 function ExerciseRow({ ex, index, total, expanded, onPress, onEdit, onInspect, dayTarget, muscleColor, targetInfo, reviewStatus }) {
     const isReps = ex.type === "reps" || (ex.type !== "timer" && ex.name.toLowerCase() !== "plank");
+    const reps = String(ex.reps || ex.repRange || 12);
+    const perSet = reps.split("·");
+    const workload = isReps ? `${reps} reps` : `${ex.activeTimeSec}s`;
     const numLabel = String(index + 1).padStart(2, '0');
     const suggestedWeight = getSuggestedWeight(ex.name);
 
@@ -367,40 +360,25 @@ function ExerciseRow({ ex, index, total, expanded, onPress, onEdit, onInspect, d
 
                 {/* Exercise Info */}
                 <View style={styles.exRowInfo}>
-                    <Text style={styles.exRowName} numberOfLines={1}>{ex.name}</Text>
+                    <Text style={styles.exRowName}>{ex.name}</Text>
                     <View style={styles.exRowMeta}>
                         <Text style={styles.exRowMetaText}>{ex.sets} sets</Text>
                         <Text style={styles.exRowDot}> · </Text>
                         <Text style={styles.exRowMetaText}>
-                            {isReps ? `${ex.reps || 12} reps` : `${ex.activeTimeSec}s`}
+                            {workload}
                         </Text>
                         <Text style={styles.exRowDot}> · </Text>
                         <Text style={styles.exRowMetaText}>{ex.restTimeSec}s rest</Text>
                     </View>
                 </View>
 
-                {/* Right Summary Pill & Actions */}
-                <View style={styles.exRowRight}>
-                    <View style={[styles.chipPill, expanded && { borderColor: `${muscleColor}4D`, backgroundColor: `${muscleColor}14` }]}>
-                        <Text style={[styles.chipPillText, expanded && { color: "#FFFFFF" }]}>
-                            {ex.sets} × {isReps ? `${ex.reps || 12} reps` : `${ex.activeTimeSec}s`}
-                        </Text>
-                    </View>
-                    <View style={styles.exRowControls}>
-                        <TouchableOpacity style={styles.editBtnSmall} onPress={onInspect} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                            <Ionicons name="stats-chart-outline" size={13} color={COLORS.primary} />
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.editBtnSmall} onPress={onEdit} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                            <Ionicons name="options-outline" size={13} color={COLORS.textSub} />
-                        </TouchableOpacity>
-                        <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={16} color={COLORS.textSub} />
-                    </View>
-                </View>
+                <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={COLORS.textSub} />
             </TouchableOpacity>
 
             {/* ── Expanded Content Details ── */}
             {expanded && (
                 <View style={styles.exExpanded}>
+                    <FormGuide key={ex.name} exercise={ex} />
                     {/* Target & Progression Intelligence Card */}
                     {targetInfo && (
                         <ExerciseTargetCard targetInfo={targetInfo} compact={false} />
@@ -457,7 +435,7 @@ function ExerciseRow({ ex, index, total, expanded, onPress, onEdit, onInspect, d
                             <View key={i} style={styles.setCell}>
                                 <Text style={styles.setCellLabel}>SET {i + 1}</Text>
                                 <Text style={styles.setCellWork}>
-                                    {isReps ? `${ex.reps || 12} reps` : `${ex.activeTimeSec}s`}
+                                    {isReps && perSet.length > 1 ? `${perSet[Math.min(i, perSet.length - 1)]} reps` : workload}
                                 </Text>
                                 <View style={styles.setCellRestRow}>
                                     <Ionicons name="timer-outline" size={10} color={COLORS.textMuted} />
@@ -764,12 +742,6 @@ const styles = StyleSheet.create({
         lineHeight: 35,
         letterSpacing: -0.5,
     },
-    heroSub: {
-        fontSize: 12.5,
-        color: COLORS.textSub,
-        fontFamily: FAMILY.regular,
-        marginTop: 6,
-    },
 
     // Meta Strip
     metaStrip: {
@@ -879,20 +851,6 @@ const styles = StyleSheet.create({
         color: COLORS.text,
         letterSpacing: 1.2,
     },
-    sectionCountBadge: {
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: RADIUS.pill,
-        backgroundColor: "rgba(255, 255, 255, 0.05)",
-        borderWidth: 1,
-        borderColor: "rgba(255, 255, 255, 0.08)",
-    },
-    sectionCountText: {
-        fontSize: 9,
-        fontFamily: FAMILY.monoBold,
-        color: COLORS.textSub,
-        letterSpacing: 0.5,
-    },
 
     // Exercise List
     exList: {
@@ -941,6 +899,7 @@ const styles = StyleSheet.create({
     },
     exRowMeta: {
         flexDirection: "row",
+        flexWrap: "wrap",
         alignItems: "center",
         marginTop: 3,
     },
@@ -952,42 +911,6 @@ const styles = StyleSheet.create({
     exRowDot: {
         fontSize: 10.5,
         color: COLORS.textMuted,
-    },
-    exRowRight: {
-        alignItems: 'flex-end',
-        gap: 4,
-        flexShrink: 0,
-    },
-    chipPill: {
-        paddingHorizontal: 9,
-        paddingVertical: 4,
-        borderRadius: RADIUS.pill,
-        backgroundColor: "rgba(255, 255, 255, 0.04)",
-        borderWidth: 1,
-        borderColor: "rgba(255, 255, 255, 0.08)",
-        alignItems: 'center',
-    },
-    chipPillText: {
-        fontSize: 10,
-        color: "#EDEAE3",
-        fontFamily: FAMILY.monoBold,
-        letterSpacing: 0.2,
-    },
-    exRowControls: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        marginTop: 2,
-    },
-    editBtnSmall: {
-        width: 26,
-        height: 26,
-        borderRadius: 13,
-        backgroundColor: "rgba(255, 255, 255, 0.06)",
-        alignItems: "center",
-        justifyContent: "center",
-        borderWidth: 1,
-        borderColor: "rgba(255, 255, 255, 0.1)",
     },
 
     // Expanded Section

@@ -1,3 +1,4 @@
+import Disclosure from "../components/Disclosure";
 import React, { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import {
     View, Text, ScrollView, StyleSheet, TouchableOpacity, StatusBar, Dimensions, Share, Animated, Modal, Image,
@@ -1397,7 +1398,7 @@ export default function HistoryScreen({ navigation }) {
                             </View>
                             <SkeletonBlock width="auto" height={160} borderRadius={RADIUS.lg} index={2} style={{ flex: 1 }} />
                         </View>
-                        <SectionLabel text="MONTHLY PROGRESS CALENDAR" />
+                        <SectionLabel text="TRAINING CALENDAR" />
                         <SkeletonBlock width="auto" height={140} borderRadius={RADIUS.lg} index={3} style={{ marginHorizontal: 20 }} />
                     </View>
                 ) : (
@@ -1471,138 +1472,8 @@ export default function HistoryScreen({ navigation }) {
                                     </View>
                                 </View>
 
-                                {/* ── Hall of Fame & Highlights Grid ── */}
-                                <SectionLabel text="HALL OF FAME" />
-                                <View style={styles.hofGrid}>
-                                    {/* 1. Heaviest Lift */}
-                                    <View style={styles.hofCard}>
-                                        <LinearGradient
-                                            colors={["rgba(10, 132, 255, 0.08)", "transparent"]}
-                                            style={StyleSheet.absoluteFillObject}
-                                            pointerEvents="none"
-                                        />
-                                        <View style={styles.hofTop}>
-                                            <View style={[styles.hofIconBox, { backgroundColor: "rgba(10, 132, 255, 0.12)", borderColor: "rgba(10, 132, 255, 0.3)" }]}>
-                                                <Ionicons name="barbell" size={14} color="#0A84FF" />
-                                            </View>
-                                            <Text style={styles.hofTag}>MAX WEIGHT</Text>
-                                        </View>
-                                        <Text style={[styles.hofValue, { color: "#0A84FF" }]}>
-                                            {hallOfFame.heaviestLift ? `${hallOfFame.heaviestLift.weightKg}` : "0"}
-                                            <Text style={styles.hofUnit}> KG</Text>
-                                        </Text>
-                                        <Text style={styles.hofSub} numberOfLines={1}>
-                                            {hallOfFame.heaviestLift ? hallOfFame.heaviestLift.exerciseName : "No lifts logged"}
-                                        </Text>
-                                    </View>
-
-                                    {/* 2. Most Caloric Session */}
-                                    <View style={styles.hofCard}>
-                                        <LinearGradient
-                                            colors={["rgba(255, 69, 58, 0.08)", "transparent"]}
-                                            style={StyleSheet.absoluteFillObject}
-                                            pointerEvents="none"
-                                        />
-                                        <View style={styles.hofTop}>
-                                            <View style={[styles.hofIconBox, { backgroundColor: "rgba(255, 69, 58, 0.12)", borderColor: "rgba(255, 69, 58, 0.3)" }]}>
-                                                <Ionicons name="flame" size={14} color="#FF453A" />
-                                            </View>
-                                            <Text style={styles.hofTag}>RECORD BURN</Text>
-                                        </View>
-                                        <Text style={[styles.hofValue, { color: "#FF453A" }]}>
-                                            {hallOfFame.maxCalories ? `${hallOfFame.maxCalories.calories}` : "0"}
-                                            <Text style={styles.hofUnit}> KCAL</Text>
-                                        </Text>
-                                        <Text style={styles.hofSub} numberOfLines={1}>
-                                            {hallOfFame.maxCalories ? hallOfFame.maxCalories.target : "No sessions"}
-                                        </Text>
-                                    </View>
-
-                                    {/* 3. Longest Session */}
-                                    <View style={styles.hofCard}>
-                                        <LinearGradient
-                                            colors={["rgba(50, 215, 75, 0.08)", "transparent"]}
-                                            style={StyleSheet.absoluteFillObject}
-                                            pointerEvents="none"
-                                        />
-                                        <View style={styles.hofTop}>
-                                            <View style={[styles.hofIconBox, { backgroundColor: "rgba(50, 215, 75, 0.12)", borderColor: "rgba(50, 215, 75, 0.3)" }]}>
-                                                <Ionicons name="timer" size={14} color="#32D74B" />
-                                            </View>
-                                            <Text style={styles.hofTag}>ENDURANCE</Text>
-                                        </View>
-                                        <Text style={[styles.hofValue, { color: "#32D74B" }]}>
-                                            {hallOfFame.longestSession ? formatDuration(hallOfFame.longestSession.durationSec) : "0m"}
-                                        </Text>
-                                        <Text style={styles.hofSub} numberOfLines={1}>
-                                            {hallOfFame.longestSession ? hallOfFame.longestSession.target : "No sessions"}
-                                        </Text>
-                                    </View>
-
-                                    {/* 4. Total PRs Broken */}
-                                    <View style={styles.hofCard}>
-                                        <LinearGradient
-                                            colors={["rgba(255, 149, 0, 0.08)", "transparent"]}
-                                            style={StyleSheet.absoluteFillObject}
-                                            pointerEvents="none"
-                                        />
-                                        <View style={styles.hofTop}>
-                                            <View style={[styles.hofIconBox, { backgroundColor: "rgba(255, 149, 0, 0.12)", borderColor: "rgba(255, 149, 0, 0.3)" }]}>
-                                                <Ionicons name="trophy" size={14} color="#FF9500" />
-                                            </View>
-                                            <Text style={styles.hofTag}>BEST TARGETS</Text>
-                                        </View>
-                                        <Text style={[styles.hofValue, { color: "#FF9500" }]}>
-                                            {prs.length}
-                                            <Text style={styles.hofUnit}> PRs</Text>
-                                        </Text>
-                                        <Text style={styles.hofSub} numberOfLines={1}>
-                                            {prs.length > 0 ? "Benchmark records active" : "Log workouts to set PRs"}
-                                        </Text>
-                                    </View>
-                                </View>
-
-                                {/* ── Weekly Flow Graph ── */}
-                                {total > 0 && (
-                                    <>
-                                        <SectionLabel text="WEEKLY FLOW" />
-                                        <View style={styles.card}>
-                                            <LineChart data={weeklyData} />
-                                        </View>
-                                    </>
-                                )}
-
-                                {/* ── Target Focus ── */}
-                                {total > 0 && (
-                                    <>
-                                        <SectionLabel text="TARGET FOCUS" />
-                                        <View style={styles.card}>
-                                            {WORKOUT_PLAN.map((day) => {
-                                                const count = dayCounts[day.day] || 0;
-                                                return (
-                                                    <View key={day.day}>
-                                                        <BreakdownBar day={day} count={count} max={maxCount} />
-                                                    </View>
-                                                );
-                                            })}
-                                        </View>
-                                    </>
-                                )}
-
-                                {/* ── Personal Bests List ── */}
-                                {prs.length > 0 && (
-                                    <>
-                                        <SectionLabel text="PERSONAL BESTS" />
-                                        <View style={[styles.card, { padding: 0, overflow: "hidden" }]}>
-                                            {prs.map((pr, i) => (
-                                                <PRCard key={i} pr={pr} />
-                                            ))}
-                                        </View>
-                                    </>
-                                )}
-
                                 {/* ── Monthly Progress Calendar ── */}
-                                <SectionLabel text="MONTHLY PROGRESS CALENDAR" />
+                                <SectionLabel text="TRAINING CALENDAR" />
                                 <WorkoutCalendar
                                     history={history}
                                     style={{ marginHorizontal: 20 }}
@@ -1612,6 +1483,133 @@ export default function HistoryScreen({ navigation }) {
                                         setManualModalVisible(true);
                                     }}
                                 />
+                                <Disclosure title="Session highlights" icon="ribbon-outline" inset={20}>
+                                    <View style={styles.hofGrid}>
+                                        {/* 1. Heaviest Lift */}
+                                        <View style={styles.hofCard}>
+                                            <LinearGradient
+                                                colors={["rgba(10, 132, 255, 0.08)", "transparent"]}
+                                                style={StyleSheet.absoluteFillObject}
+                                                pointerEvents="none"
+                                            />
+                                            <View style={styles.hofTop}>
+                                                <View style={[styles.hofIconBox, { backgroundColor: "rgba(10, 132, 255, 0.12)", borderColor: "rgba(10, 132, 255, 0.3)" }]}>
+                                                    <Ionicons name="barbell" size={14} color="#0A84FF" />
+                                                </View>
+                                                <Text style={styles.hofTag}>MAX WEIGHT</Text>
+                                            </View>
+                                            <Text style={[styles.hofValue, { color: "#0A84FF" }]}>
+                                                {hallOfFame.heaviestLift ? `${hallOfFame.heaviestLift.weightKg}` : "0"}
+                                                <Text style={styles.hofUnit}> KG</Text>
+                                            </Text>
+                                            <Text style={styles.hofSub} numberOfLines={1}>
+                                                {hallOfFame.heaviestLift ? hallOfFame.heaviestLift.exerciseName : "No lifts logged"}
+                                            </Text>
+                                        </View>
+
+                                        {/* 2. Most Caloric Session */}
+                                        <View style={styles.hofCard}>
+                                            <LinearGradient
+                                                colors={["rgba(255, 69, 58, 0.08)", "transparent"]}
+                                                style={StyleSheet.absoluteFillObject}
+                                                pointerEvents="none"
+                                            />
+                                            <View style={styles.hofTop}>
+                                                <View style={[styles.hofIconBox, { backgroundColor: "rgba(255, 69, 58, 0.12)", borderColor: "rgba(255, 69, 58, 0.3)" }]}>
+                                                    <Ionicons name="flame" size={14} color="#FF453A" />
+                                                </View>
+                                                <Text style={styles.hofTag}>RECORD BURN</Text>
+                                            </View>
+                                            <Text style={[styles.hofValue, { color: "#FF453A" }]}>
+                                                {hallOfFame.maxCalories ? `${hallOfFame.maxCalories.calories}` : "0"}
+                                                <Text style={styles.hofUnit}> KCAL</Text>
+                                            </Text>
+                                            <Text style={styles.hofSub} numberOfLines={1}>
+                                                {hallOfFame.maxCalories ? hallOfFame.maxCalories.target : "No sessions"}
+                                            </Text>
+                                        </View>
+
+                                        {/* 3. Longest Session */}
+                                        <View style={styles.hofCard}>
+                                            <LinearGradient
+                                                colors={["rgba(50, 215, 75, 0.08)", "transparent"]}
+                                                style={StyleSheet.absoluteFillObject}
+                                                pointerEvents="none"
+                                            />
+                                            <View style={styles.hofTop}>
+                                                <View style={[styles.hofIconBox, { backgroundColor: "rgba(50, 215, 75, 0.12)", borderColor: "rgba(50, 215, 75, 0.3)" }]}>
+                                                    <Ionicons name="timer" size={14} color="#32D74B" />
+                                                </View>
+                                                <Text style={styles.hofTag}>ENDURANCE</Text>
+                                            </View>
+                                            <Text style={[styles.hofValue, { color: "#32D74B" }]}>
+                                                {hallOfFame.longestSession ? formatDuration(hallOfFame.longestSession.durationSec) : "0m"}
+                                            </Text>
+                                            <Text style={styles.hofSub} numberOfLines={1}>
+                                                {hallOfFame.longestSession ? hallOfFame.longestSession.target : "No sessions"}
+                                            </Text>
+                                        </View>
+
+                                        {/* 4. Total PRs Broken */}
+                                        <View style={styles.hofCard}>
+                                            <LinearGradient
+                                                colors={["rgba(255, 149, 0, 0.08)", "transparent"]}
+                                                style={StyleSheet.absoluteFillObject}
+                                                pointerEvents="none"
+                                            />
+                                            <View style={styles.hofTop}>
+                                                <View style={[styles.hofIconBox, { backgroundColor: "rgba(255, 149, 0, 0.12)", borderColor: "rgba(255, 149, 0, 0.3)" }]}>
+                                                    <Ionicons name="trophy" size={14} color="#FF9500" />
+                                                </View>
+                                                <Text style={styles.hofTag}>BEST TARGETS</Text>
+                                            </View>
+                                            <Text style={[styles.hofValue, { color: "#FF9500" }]}>
+                                                {prs.length}
+                                                <Text style={styles.hofUnit}> PRs</Text>
+                                            </Text>
+                                            <Text style={styles.hofSub} numberOfLines={1}>
+                                                {prs.length > 0 ? "Benchmark records active" : "Log workouts to set PRs"}
+                                            </Text>
+                                        </View>
+                                    </View>
+                                </Disclosure>
+                                <Disclosure title="Training patterns" icon="stats-chart-outline" inset={20}>
+                                    {/* ── Weekly Flow Graph ── */}
+                                    {total > 0 && (
+                                        <>
+                                            <SectionLabel text="WEEKLY FLOW" />
+                                            <View style={styles.card}>
+                                                <LineChart data={weeklyData} />
+                                            </View>
+                                        </>
+                                    )}
+
+                                    {/* ── Target Focus ── */}
+                                    {total > 0 && (
+                                        <>
+                                            <SectionLabel text="TARGET FOCUS" />
+                                            <View style={styles.card}>
+                                                {WORKOUT_PLAN.map((day) => {
+                                                    const count = dayCounts[day.day] || 0;
+                                                    return (
+                                                        <View key={day.day}>
+                                                            <BreakdownBar day={day} count={count} max={maxCount} />
+                                                        </View>
+                                                    );
+                                                })}
+                                            </View>
+                                        </>
+                                    )}
+                                </Disclosure>
+                                {prs.length > 0 && (
+                                    <Disclosure title="Personal bests" icon="trophy-outline" inset={20}>
+                                        <View style={[styles.card, { padding: 0, overflow: "hidden" }]}>
+                                            {prs.map((pr, i) => (
+                                                <PRCard key={i} pr={pr} />
+                                            ))}
+                                        </View>
+                                    </Disclosure>
+                                )}
                             </View>
                         )}
 

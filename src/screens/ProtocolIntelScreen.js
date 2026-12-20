@@ -66,8 +66,7 @@ export default function ProtocolIntelScreen({ navigation }) {
                     <Ionicons name="chevron-back" size={22} color={COLORS.text} />
                 </TouchableOpacity>
                 <View style={styles.headerTitleWrap}>
-                    <Text style={styles.headerLabel}>PROGRAM GUIDE</Text>
-                    <Text style={styles.headerTitle}>HANDBOOK</Text>
+                    <Text style={styles.headerTitle}>PROGRAM GUIDE</Text>
                 </View>
                 <View style={{ width: 48 }} />
             </View>
@@ -118,7 +117,6 @@ function ScienceTab() {
     return (
         <View style={styles.tabContent}>
             <Text style={styles.tabHeaderTitle}>WHY THIS SPLIT WORKS</Text>
-            <Text style={styles.tabHeaderDesc}>The scientific reasoning behind the exercise ordering and scheduling variables.</Text>
             
             {PLAN_SCIENCE.map((item, idx) => (
                 <View key={idx} style={styles.premiumCard}>
@@ -144,7 +142,6 @@ function ForearmsTab() {
     return (
         <View style={styles.tabContent}>
             <Text style={styles.tabHeaderTitle}>FOREARM GUIDE</Text>
-            <Text style={styles.tabHeaderDesc}>The complete breakdown of direct forearm training and muscle targets.</Text>
 
             {/* The Honest Truth Card */}
             <View style={[styles.premiumCard, { borderColor: COLORS.border }]}>
@@ -201,8 +198,7 @@ function RulesTab() {
     const ICONS = ["trending-up", "clipboard", "shield-checkmark", "timer", "eye", "fitness"];
     return (
         <View style={styles.tabContent}>
-            <Text style={styles.tabHeaderTitle}>THE NON-NEGOTIABLE RULES</Text>
-            <Text style={styles.tabHeaderDesc}>These rules dictate muscle hypertrophy. Compromise here is a compromise on gains.</Text>
+            <Text style={styles.tabHeaderTitle}>TRAINING PRINCIPLES</Text>
 
             {PLAN_RULES.map((item, idx) => (
                 <View key={idx} style={styles.premiumCard}>
@@ -228,7 +224,6 @@ function ProgressionTab() {
     return (
         <View style={styles.tabContent}>
             <Text style={styles.tabHeaderTitle}>12-WEEK SYSTEM</Text>
-            <Text style={styles.tabHeaderDesc}>Adjusting sets and reps systematically to push past plateaus.</Text>
 
             {PROGRESSION_SYSTEM.map((item, idx) => (
                 <View key={idx} style={styles.premiumCard}>
@@ -258,8 +253,7 @@ function ProgressionTab() {
 function TimelineTab() {
     return (
         <View style={styles.tabContent}>
-            <Text style={styles.tabHeaderTitle}>TIMELINE & SECRETS</Text>
-            <Text style={styles.tabHeaderDesc}>What to expect realistically from Month 1 to Month 12.</Text>
+            <Text style={styles.tabHeaderTitle}>TRAINING TIMELINE</Text>
 
             {RESULTS_TIMELINE.map((item, idx) => (
                 <View key={idx} style={styles.timelineRow}>
@@ -303,7 +297,6 @@ const styles = StyleSheet.create({
         alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: COLORS.border,
     },
     headerTitleWrap: { alignItems: "center" },
-    headerLabel: { fontSize: 8.5, fontFamily: FAMILY.bold, color: COLORS.textMuted, letterSpacing: 2 },
     headerTitle: { fontSize: 18, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: 0.5, marginTop: 2 },
     
     // Tab bar
@@ -333,7 +326,6 @@ const styles = StyleSheet.create({
     contentAnim: { flex: 1 },
     tabContent: { paddingHorizontal: 20 },
     tabHeaderTitle: { fontSize: 18, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: -0.2, marginBottom: 6 },
-    tabHeaderDesc: { fontSize: 12.5, fontFamily: FAMILY.regular, color: COLORS.textSub, lineHeight: 18, marginBottom: 20, opacity: 0.85 },
 
     // Premium Card
     premiumCard: {

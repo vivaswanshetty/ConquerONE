@@ -1,3 +1,4 @@
+import RecordBurst, { gold } from "../components/RecordBurst";
 import React, { useEffect, useRef, useState } from "react";
 import {
     View, Text, TouchableOpacity, StyleSheet, Dimensions,
@@ -35,7 +36,6 @@ export default function WorkoutCompleteScreen({ navigation, route }) {
     const fadeAnim = useRef(new Animated.Value(0)).current;
     const prAnim = useRef(new Animated.Value(0)).current;
     const checkAnim = useRef(new Animated.Value(0)).current;
-    const streakAnim = useRef(new Animated.Value(0)).current;
     const rankAnim = useRef(new Animated.Value(0)).current;
     const xpAnim = useRef(new Animated.Value(0)).current;
     const [rankUp, setRankUp] = useState(null);
@@ -66,12 +66,6 @@ export default function WorkoutCompleteScreen({ navigation, route }) {
         setTimeout(() => {
             Animated.spring(checkAnim, { toValue: 1, tension: 70, friction: 8, useNativeDriver: true }).start();
         }, 200);
-
-        if (streak > 1) {
-            setTimeout(() => {
-                Animated.spring(streakAnim, { toValue: 1, tension: 60, friction: 9, useNativeDriver: true }).start();
-            }, 400);
-        }
 
         setTimeout(() => {
             Animated.spring(xpAnim, { toValue: 1, tension: 50, friction: 8, useNativeDriver: true }).start();
@@ -290,16 +284,6 @@ export default function WorkoutCompleteScreen({ navigation, route }) {
                         </View>
                     </View>
 
-                    {streak > 1 && (
-                        <Animated.View style={[styles.streakRow, {
-                            opacity: streakAnim,
-                            transform: [{ translateY: streakAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
-                        }]}>
-                            <Ionicons name="flame" size={16} color={COLORS.text} />
-                            <Text style={styles.streakText}>{streak}-day streak active</Text>
-                        </Animated.View>
-                    )}
-
                     {rankUp && (
                         <Animated.View style={[styles.rankUpCard, {
                             opacity: rankAnim,
@@ -319,8 +303,8 @@ export default function WorkoutCompleteScreen({ navigation, route }) {
                     {newPRs.length > 0 && (
                         <Animated.View style={[styles.prCard, { opacity: prAnim, transform: [{ scale: prScale }] }]}>
                             <View style={styles.prHeader}>
-                                <Ionicons name="trophy" size={14} color={COLORS.textSub} />
-                                <Text style={styles.prTitle}>New Personal Records</Text>
+                                <RecordBurst delay={850} />
+                                <Text style={[styles.prTitle, { color: gold }]}>New Personal Records</Text>
                             </View>
                             <View style={styles.prList}>
                                 {newPRs.map((pr, i) => (
@@ -328,9 +312,7 @@ export default function WorkoutCompleteScreen({ navigation, route }) {
                                         <Text style={styles.prName} numberOfLines={1}>{pr.name}</Text>
                                         <View style={styles.prValBox}>
                                             <Text style={styles.prVal}>
-                                                {pr.weightKg > 0 ? `${pr.weightKg}kg` : ""}
-                                                {pr.weightKg > 0 && pr.reps > 0 ? " · " : ""}
-                                                {pr.reps > 0 ? `${pr.reps} reps` : ""}
+                                                {pr.durationSec ? `${pr.durationSec}s` : [pr.weightKg > 0 && `${pr.weightKg}kg`, pr.reps > 0 && `${pr.reps} reps`].filter(Boolean).join(" · ")}
                                             </Text>
                                         </View>
                                     </View>
@@ -359,15 +341,6 @@ export default function WorkoutCompleteScreen({ navigation, route }) {
                         </TouchableOpacity>
                     </View>
 
-                    <View style={styles.linkRow}>
-                        <TouchableOpacity style={styles.histLink} onPress={() => navigation.navigate("History")} activeOpacity={0.7}>
-                            <Text style={styles.histLinkText}>History</Text>
-                        </TouchableOpacity>
-                        <View style={styles.linkDiv} />
-                        <TouchableOpacity style={styles.histLink} onPress={() => navigation.navigate("Progress")} activeOpacity={0.7}>
-                            <Text style={styles.histLinkText}>Progress</Text>
-                        </TouchableOpacity>
-                    </View>
                 </Animated.View>
             </ScrollView>
 
@@ -440,9 +413,7 @@ export default function WorkoutCompleteScreen({ navigation, route }) {
                                     <View key={i} style={styles.shareCardPRRow}>
                                         <Text style={styles.shareCardPRName} numberOfLines={1}>{pr.name}</Text>
                                         <Text style={styles.shareCardPRVal}>
-                                            {pr.weightKg > 0 ? `${pr.weightKg}kg` : ""}
-                                            {pr.weightKg > 0 && pr.reps > 0 ? " · " : ""}
-                                            {pr.reps > 0 ? `${pr.reps} reps` : ""}
+                                            {pr.durationSec ? `${pr.durationSec}s` : [pr.weightKg > 0 && `${pr.weightKg}kg`, pr.reps > 0 && `${pr.reps} reps`].filter(Boolean).join(" · ")}
                                         </Text>
                                     </View>
                                 ))}
@@ -546,13 +517,6 @@ const styles = StyleSheet.create({
     statLabel: { fontSize: 8.5, fontFamily: FAMILY.bold, color: COLORS.textMuted, letterSpacing: 1.2, marginBottom: 2 },
     statValue: { fontSize: 20, fontFamily: FAMILY.monoBold, color: COLORS.text, letterSpacing: -0.5 },
 
-    streakRow: {
-        width: "100%", paddingVertical: 12, paddingHorizontal: 16,
-        marginBottom: 16, backgroundColor: COLORS.bgCard,
-        borderWidth: 1, borderColor: "rgba(255, 149, 0, 0.25)",
-        borderRadius: RADIUS.lg, flexDirection: "row", alignItems: "center", gap: 10,
-    },
-    streakText: { fontSize: 12, fontFamily: FAMILY.monoBold, color: "#FF9500", flex: 1 },
 
     prCard: {
         width: "100%", borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.border,
@@ -609,10 +573,6 @@ const styles = StyleSheet.create({
         letterSpacing: 1.2,
     },
 
-    linkRow: { flexDirection: "row", alignItems: "center", gap: 32 },
-    histLink: { paddingVertical: 8 },
-    histLinkText: { fontSize: 12, fontFamily: FAMILY.bold, color: COLORS.textSub, letterSpacing: 0.5 },
-    linkDiv: { width: 1, height: 12, backgroundColor: COLORS.border },
 
     // Rank Up Card
     rankUpCard: {

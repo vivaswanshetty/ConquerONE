@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import {
     View,
     Text,
@@ -6,6 +6,7 @@ import {
     TouchableOpacity,
     Dimensions,
 } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
@@ -40,11 +41,12 @@ function formatDateKey(date) {
 }
 
 export default function WorkoutCalendar({ history = [], style, onLogWorkoutForDate = null, freezeLog = null }) {
-    const today = useMemo(() => new Date(), []);
-    const todayKey = useMemo(() => formatDateKey(today), [today]);
+    const todayKey = formatDateKey(new Date());
+    const today = useMemo(() => new Date(todayKey + "T12:00:00"), [todayKey]);
     const [loadedFreezeLog, setLoadedFreezeLog] = useState([]);
 
-    useEffect(() => {
+    useFocusEffect(useCallback(() => {
+        if (freezeLog) return;
         let isMounted = true;
         (async () => {
             try {
@@ -53,7 +55,7 @@ export default function WorkoutCalendar({ history = [], style, onLogWorkoutForDa
             } catch { }
         })();
         return () => { isMounted = false; };
-    }, []);
+    }, [freezeLog]));
 
     const activeFreezeLog = freezeLog || loadedFreezeLog;
     const freezeByDate = useMemo(() => {
@@ -79,7 +81,7 @@ export default function WorkoutCalendar({ history = [], style, onLogWorkoutForDa
         const map = {};
         (history || []).forEach((item) => {
             const d = toDate(item.completedAt);
-            const key = formatDateKey(d);
+            const key = item.date?.split?.("T")[0] || formatDateKey(d);
             if (!map[key]) map[key] = [];
             map[key].push(item);
         });
@@ -242,7 +244,7 @@ export default function WorkoutCalendar({ history = [], style, onLogWorkoutForDa
             dayOfWeek,
             plan,
         };
-    }, [selectedDateKey]);
+    }, [selectedDateKey, todayKey]);
 
     // Selected date label formatting
     const selectedDateTitle = useMemo(() => {
@@ -485,7 +487,7 @@ export default function WorkoutCalendar({ history = [], style, onLogWorkoutForDa
                             {selectedDateWorkouts.length > 0
                                 ? `${selectedDateWorkouts.length} SESSION${selectedDateWorkouts.length > 1 ? "S" : ""}`
                                 : selectedDateFreezeRecord
-                                ? "STREAK FROZEN ❄️"
+                                ? (selectedDateInfo.isFuture ? "FREEZE SCHEDULED" : "STREAK FROZEN ❄️")
                                 : selectedDateInfo.isSunday
                                 ? "REST DAY"
                                 : selectedDateInfo.isToday
@@ -545,7 +547,7 @@ export default function WorkoutCalendar({ history = [], style, onLogWorkoutForDa
                     <View style={styles.freezeInspectorCard}>
                         <View style={styles.freezeInspectorHeader}>
                             <Ionicons name="snow" size={18} color="#60A5FA" />
-                            <Text style={styles.freezeInspectorTitle}>STREAK SHIELD ACTIVE</Text>
+                            <Text style={styles.freezeInspectorTitle}>{selectedDateInfo.isFuture ? "SCHEDULED BREAK" : "STREAK SHIELD ACTIVE"}</Text>
                         </View>
                         <View style={styles.freezeReasonBox}>
                             <Text style={styles.freezeReasonLabel}>RECORDED REASON</Text>
@@ -555,7 +557,7 @@ export default function WorkoutCalendar({ history = [], style, onLogWorkoutForDa
                             ) : null}
                         </View>
                         <Text style={styles.emptyRestSub}>
-                            Streak protected. Excused from daily training requirements.
+                            {selectedDateInfo.isFuture ? "Your streak will be protected on this day." : "This day is protected."}
                         </Text>
                         {onLogWorkoutForDate && !selectedDateInfo.isFuture && (
                             <TouchableOpacity

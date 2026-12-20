@@ -140,25 +140,25 @@ export const WORKOUT_PLAN = [
         color: "#5856D6",
         gradient: ["#5856D6", "#2B2A6B"],
         headerImage: require("../../assets/back_header_premium.png"),
-        focus: "Barbell Row is king. Every pulling rep also trains your forearms indirectly — grip hard on every set.",
+        focus: "Start with the chest-supported machine row. Keep your chest against the pad and control each return.",
         exercises: [
             {
-                name: "Barbell Bent-Over Row",
-                category: "free_weight",
+                name: "Chest-Supported Machine Row",
+                category: "machine",
                 muscleGroup: "Back",
                 sets: 5,
                 type: "reps",
                 repRange: "5·5·6·8·10",
                 activeTimeSec: 45,
                 restTimeSec: 180,
-                primaryTarget: "Mid & Lower Back",
+                primaryTarget: "Mid Back & Lats",
                 image: null,
                 tips: [
-                    "Hinge to 45°, chest up, row to lower ribs.",
-                    "Hits mid traps, rhomboids, lats simultaneously.",
-                    "Every pulling rep trains your forearms indirectly — grip hard."
+                    "Adjust the seat so your chest rests against the pad and both feet are planted.",
+                    "Pull the handles toward your ribs without lifting your chest off the pad.",
+                    "Reach forward slowly until your arms are extended."
                 ],
-                equipment: "Barbell",
+                equipment: "Chest-Supported Row Machine",
                 unilateral: false,
                 tag: "MAIN COMPOUND"
             },
@@ -203,8 +203,8 @@ export const WORKOUT_PLAN = [
                 tag: "MID BACK THICKNESS"
             },
             {
-                name: "Single Arm Dumbbell Row",
-                category: "free_weight",
+                name: "Bench Supported Single Arm Cable Lat Pulldown",
+                category: "machine",
                 muscleGroup: "Back",
                 sets: 3,
                 type: "reps",
@@ -214,11 +214,11 @@ export const WORKOUT_PLAN = [
                 primaryTarget: "Lats",
                 image: null,
                 tips: [
-                    "Drive elbow to ceiling. Full stretch at bottom.",
-                    "Unilateral — can't compensate with stronger side.",
-                    "Keep torso stable without rotating."
+                    "Face the high pulley with your chest supported on an incline bench.",
+                    "Pull the handle down with one arm, driving your elbow toward your hip.",
+                    "Keep your chest on the bench as you slowly reach back up."
                 ],
-                equipment: "Dumbbell",
+                equipment: "Cable Machine + Incline Bench",
                 unilateral: true,
                 tag: "LATS"
             },
@@ -263,24 +263,24 @@ export const WORKOUT_PLAN = [
                 tag: "BICEP PEAK"
             },
             {
-                name: "EZ Bar Reverse Curl",
-                category: "free_weight",
+                name: "Cable Reverse Wrist Curl",
+                category: "machine",
                 muscleGroup: "Forearms",
                 sets: 4,
                 type: "reps",
                 repRange: "10-12",
                 activeTimeSec: 45,
                 restTimeSec: 60,
-                primaryTarget: "Brachioradialis & Forearms",
+                primaryTarget: "Wrist Extensors",
                 image: null,
                 tips: [
-                    "FOREARM FINISHER. Overhand grip on EZ bar, curl up.",
-                    "The #1 exercise for forearm thickness.",
-                    "Will feel hard vs regular curl — that's normal. It IS harder."
+                    "Face a low pulley and hold a short bar with your palms down.",
+                    "Rest your forearms on your thighs with your wrists just past your knees.",
+                    "Lift your knuckles, then lower slowly. Keep your forearms still."
                 ],
-                equipment: "EZ Bar",
+                equipment: "Low Cable + Straight Bar",
                 unilateral: false,
-                tag: "FOREARM — BRACHIORADIALIS"
+                tag: "FOREARM — EXTENSORS"
             },
             {
                 name: "Dead Hang",
@@ -415,8 +415,8 @@ export const WORKOUT_PLAN = [
                 tag: "LOWER ABS"
             },
             {
-                name: "Cable Crunch",
-                category: "machine",
+                name: "Decline Crunches",
+                category: "bodyweight",
                 muscleGroup: "Core",
                 sets: 3,
                 type: "reps",
@@ -426,11 +426,11 @@ export const WORKOUT_PLAN = [
                 primaryTarget: "Upper Abs",
                 image: null,
                 tips: [
-                    "Rope attachment, kneel, crunch elbows to knees.",
-                    "Abs need resistance to grow — bodyweight crunches alone won't do it.",
-                    "Exhale fully and hollow out core on contraction."
+                    "Secure your feet under the rollers and lie back on the decline bench.",
+                    "Curl your shoulders off the bench, drawing your ribs toward your hips.",
+                    "Lower slowly and keep your neck relaxed."
                 ],
-                equipment: "Cable Machine",
+                equipment: "Decline Bench",
                 unilateral: false,
                 tag: "UPPER ABS"
             }
@@ -547,7 +547,7 @@ export const WORKOUT_PLAN = [
                 tag: "QUAD ISOLATION"
             },
             {
-                name: "Standing Calf Raise",
+                name: "Seated Machine Calf Raise",
                 category: "machine",
                 muscleGroup: "Calves",
                 sets: 4,
@@ -555,14 +555,14 @@ export const WORKOUT_PLAN = [
                 repRange: "15-25",
                 activeTimeSec: 45,
                 restTimeSec: 60,
-                primaryTarget: "Calves",
+                primaryTarget: "Calves (Soleus)",
                 image: null,
                 tips: [
-                    "Full range — stretch all the way down, full tiptoe at top.",
-                    "Calves need high volume + full range to grow.",
-                    "Hold peak contraction for 1 full second."
+                    "Set the thigh pad just above your knees and place the balls of your feet on the platform.",
+                    "Raise your heels to release the safety lever, then lower them slowly.",
+                    "Press through the balls of your feet and pause at the top."
                 ],
-                equipment: "Calf Raise Machine",
+                equipment: "Seated Calf Raise Machine",
                 unilateral: false,
                 tag: "CALVES"
             }
@@ -659,7 +659,7 @@ export const WORKOUT_PLAN = [
                 tag: "BACK THICKNESS"
             },
             {
-                name: "Cable Fly — High to Low",
+                name: "Seated High-to-Low Cable Fly",
                 category: "machine",
                 muscleGroup: "Chest",
                 sets: 3,
@@ -670,11 +670,11 @@ export const WORKOUT_PLAN = [
                 primaryTarget: "Lower Chest Finisher",
                 image: null,
                 tips: [
-                    "Cables at top, pull down and across.",
-                    "Ends chest day without further loading the joints.",
-                    "Squeeze lower pecs at bottom cross."
+                    "Center an incline bench between two high pulleys and sit facing away from the cables.",
+                    "Keep your back against the pad and a slight bend in both elbows.",
+                    "Sweep the handles down and together just above your lap. Open slowly."
                 ],
-                equipment: "Cable Machine",
+                equipment: "Dual Cables + Incline Bench",
                 unilateral: false,
                 tag: "LOWER CHEST FINISHER"
             }
@@ -691,24 +691,24 @@ export const WORKOUT_PLAN = [
         focus: "Arms and forearms completely fresh today. The only day in the week with full dedicated forearm volume.",
         exercises: [
             {
-                name: "Barbell Curl",
-                category: "free_weight",
+                name: "Cable Spider Curl",
+                category: "machine",
                 muscleGroup: "Biceps",
                 sets: 4,
                 type: "reps",
                 repRange: "8-10",
                 activeTimeSec: 45,
                 restTimeSec: 90,
-                primaryTarget: "Bicep Mass",
+                primaryTarget: "Biceps",
                 image: null,
                 tips: [
-                    "Best mass builder for biceps. Elbows slightly forward at top.",
-                    "Control the negative 2–3 sec.",
-                    "No swinging torso."
+                    "Face a low pulley with your chest supported on an incline bench.",
+                    "Hold the cable bar palms up and let your upper arms hang down.",
+                    "Curl toward your shoulders without moving your elbows, then lower slowly."
                 ],
-                equipment: "Barbell",
+                equipment: "Low Cable + Curl Bar + Incline Bench",
                 unilateral: false,
-                tag: "BICEP MASS"
+                tag: "BICEPS"
             },
             {
                 name: "Incline Dumbbell Curl",
@@ -1047,7 +1047,7 @@ export const FOREARM_PROTOCOL_INFO = {
         {
             muscle: "Wrist Extensors",
             where: "Outer forearm (back of hand)",
-            exercise: "Reverse Wrist Curl",
+            exercise: "Reverse Wrist Curl, Cable Reverse Wrist Curl",
             function: "Extend the wrist upward"
         }
     ],
@@ -1087,6 +1087,7 @@ export const SUGGESTED_WEIGHTS = {
     "rear delt fly — pec deck reverse": "10–20 kg",
     "rear delt fly — machine or cable": "10–20 kg",
     "hanging leg raise": "Bodyweight",
+    "decline crunches": "Bodyweight",
     "cable crunch": "15–25 kg",
     "leg press": "40–80 kg",
     "leg curl — lying machine": "15–30 kg",
@@ -1151,14 +1152,137 @@ export const normalizeMuscleGroup = (muscleStr) => {
     return "Core";
 };
 
-/**
- * Builds a fast lookup map for all exercises defined in WORKOUT_PLAN
- */
+// Original movements remain available for custom routines and past workout stats.
+// Each entry lists only the fields that differed from the current prescription.
+const PREVIOUS_EXERCISES = {
+    "Chest-Supported Machine Row": {
+        name: "Barbell Bent-Over Row",
+        category: "free_weight",
+        primaryTarget: "Mid & Lower Back",
+        tips: [
+            "Hinge to 45°, chest up, row to lower ribs.",
+            "Hits mid traps, rhomboids, lats simultaneously.",
+            "Every pulling rep trains your forearms indirectly — grip hard."
+        ],
+        equipment: "Barbell",
+    },
+    "Bench Supported Single Arm Cable Lat Pulldown": {
+        name: "Single Arm Dumbbell Row",
+        category: "free_weight",
+        tips: [
+            "Drive elbow to ceiling. Full stretch at bottom.",
+            "Unilateral — can't compensate with stronger side.",
+            "Keep torso stable without rotating."
+        ],
+        equipment: "Dumbbell",
+    },
+    "Cable Reverse Wrist Curl": {
+        name: "EZ Bar Reverse Curl",
+        category: "free_weight",
+        primaryTarget: "Brachioradialis & Forearms",
+        tips: [
+            "FOREARM FINISHER. Overhand grip on EZ bar, curl up.",
+            "The #1 exercise for forearm thickness.",
+            "Will feel hard vs regular curl — that's normal. It IS harder."
+        ],
+        equipment: "EZ Bar",
+        tag: "FOREARM — BRACHIORADIALIS",
+    },
+    "Decline Crunches": {
+        name: "Cable Crunch",
+        category: "machine",
+        tips: [
+            "Rope attachment, kneel, crunch elbows to knees.",
+            "Abs need resistance to grow — bodyweight crunches alone won't do it.",
+            "Exhale fully and hollow out core on contraction."
+        ],
+        equipment: "Cable Machine",
+    },
+    "Seated Machine Calf Raise": {
+        name: "Standing Calf Raise",
+        primaryTarget: "Calves",
+        tips: [
+            "Full range — stretch all the way down, full tiptoe at top.",
+            "Calves need high volume + full range to grow.",
+            "Hold peak contraction for 1 full second."
+        ],
+        equipment: "Calf Raise Machine",
+    },
+    "Seated High-to-Low Cable Fly": {
+        name: "Cable Fly — High to Low",
+        tips: [
+            "Cables at top, pull down and across.",
+            "Ends chest day without further loading the joints.",
+            "Squeeze lower pecs at bottom cross."
+        ],
+        equipment: "Cable Machine",
+    },
+    "Cable Spider Curl": {
+        name: "Barbell Curl",
+        category: "free_weight",
+        primaryTarget: "Bicep Mass",
+        tips: [
+            "Best mass builder for biceps. Elbows slightly forward at top.",
+            "Control the negative 2–3 sec.",
+            "No swinging torso."
+        ],
+        equipment: "Barbell",
+        tag: "BICEP MASS",
+    },
+};
+
+// Key replacements by day so a repeated exercise can stay in the other session.
+const replacementsByDay = new Map();
+const scheduledNames = new Set();
+for (const day of WORKOUT_PLAN) {
+    const replacements = new Map();
+    for (const exercise of day.exercises) {
+        scheduledNames.add(exercise.name);
+        const previous = PREVIOUS_EXERCISES[exercise.name];
+        if (previous) replacements.set(previous.name, exercise);
+    }
+    replacementsByDay.set(day.day, replacements);
+}
+
+export const getLibraryExercises = (day) => {
+    const extras = [];
+    for (const [name, exercise] of replacementsByDay.get(day.day) || []) {
+        if (!scheduledNames.has(name)) extras.push({ ...exercise, ...PREVIOUS_EXERCISES[exercise.name] });
+    }
+    return [...day.exercises, ...extras];
+};
+
+// Active plans store full snapshots. Update the movements while retaining any
+// adjusted set counts and deload cues. History and custom routines stay intact.
+export const updateProgramExercises = (program) => {
+    if (program.basePlanId !== "vivaswan_elite_6day_v1") return program;
+
+    const days = program.days.map(day => {
+        const replacements = replacementsByDay.get(day.day);
+        if (!replacements?.size || !Array.isArray(day.exercises)) return day;
+        const exercises = day.exercises.map(ex => {
+            const current = replacements.get(ex.name);
+            if (!current) return ex;
+            const previous = PREVIOUS_EXERCISES[current.name];
+            const extraTips = (ex.tips || []).filter(tip => !previous.tips.includes(tip));
+            return { ...current, sets: ex.sets ?? current.sets, tips: [...extraTips, ...current.tips] };
+        });
+        const focus = WORKOUT_PLAN.find(d => d.day === day.day).focus;
+        return { ...day, focus, exercises };
+    });
+
+    const changes = (program.changes || []).map(change => {
+        const current = replacementsByDay.get(change.day)?.get(change.exerciseName);
+        return current ? { ...change, exerciseName: current.name } : change;
+    });
+    return { ...program, days, changes };
+};
+
 export const EXERCISE_CATALOG = (() => {
     const map = new Map();
     WORKOUT_PLAN.forEach((day) => {
         if (Array.isArray(day.exercises)) {
-            day.exercises.forEach((ex) => {
+            getLibraryExercises(day).forEach((ex) => {
                 const key = ex.name.toLowerCase().trim();
                 map.set(key, {
                     name: ex.name,
@@ -1250,16 +1374,4 @@ export const isBodyweightMovement = (exerciseName) => {
 /**
  * Returns a list of all unique exercise names defined in the workout plan
  */
-export const getAllPlanExercises = () => {
-    const names = [];
-    WORKOUT_PLAN.forEach((day) => {
-        (day.exercises || []).forEach((ex) => {
-            if (!names.includes(ex.name)) {
-                names.push(ex.name);
-            }
-        });
-    });
-    return names;
-};
-
-
+export const getAllPlanExercises = () => [...scheduledNames];

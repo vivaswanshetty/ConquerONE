@@ -10,8 +10,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { COLORS, FONTS, SPACING, RADIUS, FAMILY, getMuscleColor } from "../utils/theme";
-import { WORKOUT_PLAN, getSuggestedWeight } from "../data/workoutData";
+import { COLORS, FONTS, SPACING, RADIUS, FAMILY } from "../utils/theme";
+import { WORKOUT_PLAN, getLibraryExercises, getSuggestedWeight } from "../data/workoutData";
 import { getPRRecords } from "../utils/storage";
 import { fsSaveCustomWorkout, fsGetCustomWorkouts, fsDeleteCustomWorkout } from "../utils/firestore";
 import { useNotification } from "../context/NotificationContext";
@@ -31,6 +31,7 @@ const MOST_EFFECTIVE_NAMES = new Set([
     "Overhead Press (OHP)",
     "Barbell Overhead Press (OHP)",
     "Barbell Rows",
+    "Chest-Supported Machine Row",
     "Incline Dumbbell Press",
     "Romanian Deadlift",
     "Romanian Deadlifts",
@@ -55,34 +56,26 @@ const MAX_REPS_NAMES = new Set([
     "Leg Extensions",
     "Seated Leg Curls",
     "Standing Calf Raises",
+    "Seated Machine Calf Raise",
     "Face Pulls",
     "Hanging Leg Raise",
     "Hanging Leg Raises",
     "Cable Woodchoppers",
 ]);
 
-// ── Accurate Exercise Muscle Category Classifier ──
+// Use the plan's muscle group so "chest-supported" rows stay under Back.
 function getExerciseMuscleGroup(ex) {
-    const pt = (ex.primaryTarget || "").toUpperCase();
-    const tag = (ex.tag || "").toUpperCase();
-    const name = (ex.name || "").toUpperCase();
-    const combined = `${name} ${pt} ${tag}`;
-
-    if (combined.includes("CHEST") || combined.includes("BENCH") || combined.includes("PECTORAL") || combined.includes("DIPS")) return "CHEST";
-    if (combined.includes("LAT") || combined.includes("BACK") || combined.includes("ROW") || combined.includes("PULL-UP") || combined.includes("DEADLIFT") || combined.includes("PULLDOWN")) return "BACK";
-    if (combined.includes("QUAD") || combined.includes("SQUAT") || combined.includes("HAMSTRING") || combined.includes("CALF") || combined.includes("CALVES") || combined.includes("LEG") || combined.includes("GLUTE") || combined.includes("RDL")) return "LEGS";
-    if (combined.includes("SHOULDER") || combined.includes("DELT") || combined.includes("OVERHEAD PRESS") || combined.includes("OHP") || combined.includes("LATERAL RAISE") || combined.includes("FACE PULL")) return "SHOULDERS";
-    if (combined.includes("BICEP") || combined.includes("TRICEP") || combined.includes("CURL") || combined.includes("PUSHDOWN") || combined.includes("SKULL CRUSHER") || combined.includes("FOREARM") || combined.includes("BRACHIALIS") || combined.includes("WRIST")) return "ARMS";
-    if (combined.includes("ABS") || combined.includes("ABDOMINAL") || combined.includes("CORE") || combined.includes("OBLIQUE") || combined.includes("PLANK") || combined.includes("CRUNCH") || combined.includes("LEG RAISE")) return "CORE";
-
-    return "CHEST";
+    const group = ex.muscleGroup.toUpperCase();
+    if (["BICEPS", "TRICEPS", "FOREARMS"].includes(group)) return "ARMS";
+    if (["QUADS", "HAMSTRINGS", "GLUTES", "CALVES"].includes(group)) return "LEGS";
+    return group;
 }
 
 // ── Flattened Exercise Catalog with Unique Identifiers & Accurate Targets ──
 const ALL_EXERCISES = (() => {
     const map = new Map();
     WORKOUT_PLAN.forEach((day) => {
-        day.exercises.forEach((ex) => {
+        getLibraryExercises(day).forEach((ex) => {
             if (!map.has(ex.name)) {
                 const isCompound = MOST_EFFECTIVE_NAMES.has(ex.name);
                 const isMaxReps = MAX_REPS_NAMES.has(ex.name);
@@ -179,8 +172,7 @@ function matchesSearchQuery(ex, query) {
 
         // Specific handling for "chest"
         if (token === "chest" || token === "pec" || token === "pecs") {
-            if (muscle === "chest") return true;
-            return name.includes("chest") || name.includes("bench") || primary.includes("chest") || tag.includes("chest");
+            return muscle === "chest" || (tokens.length > 1 && name.includes(token));
         }
 
         // Specific handling for "back" / "lat"
@@ -487,7 +479,6 @@ export default function CustomWorkoutScreen({ navigation }) {
 
                     <View style={styles.headerCenter}>
                         <Text style={styles.headerTitle}>CUSTOM WORKOUT</Text>
-                        <Text style={styles.headerSubtitle}>DYNAMIC ROUTINE BUILDER</Text>
                     </View>
 
                     <View style={[styles.countBadge, selected.size > 0 && styles.countBadgeActive]}>
@@ -536,12 +527,12 @@ export default function CustomWorkoutScreen({ navigation }) {
                         contentContainerStyle={styles.tabsContent}
                     >
                         {[
-                            { key: "ALL", label: "ALL MOVEMENTS", icon: "grid-outline" },
-                            { key: "ROUTINES", label: `MY ROUTINES (${routines.length})`, icon: "layers" },
+                            { key: "ALL", label: "ALL", icon: "grid-outline" },
+                            { key: "ROUTINES", label: `ROUTINES (${routines.length})`, icon: "layers" },
                             { key: "FAVORITES", label: `FAVORITES (${favorites.size})`, icon: "star" },
-                            { key: "EFFECTIVE", label: "⚡ MOST EFFECTIVE", icon: "flash-outline" },
-                            { key: "MAX_REPS", label: "🔥 MAX REPS / PUMP", icon: "flame-outline" },
-                            { key: "PRESETS", label: "⏱️ EXPRESS PRESETS", icon: "timer-outline" },
+                            { key: "EFFECTIVE", label: "MOST EFFECTIVE", icon: "flash-outline" },
+                            { key: "MAX_REPS", label: "MAX REPS", icon: "flame-outline" },
+                            { key: "PRESETS", label: "PRESETS", icon: "timer-outline" },
                         ].map((tab) => {
                             const isActive = activeTab === tab.key;
                             return (
@@ -632,7 +623,7 @@ export default function CustomWorkoutScreen({ navigation }) {
                 {activeTab === "PRESETS" && (
                     <View style={styles.sectionContainer}>
                         <View style={styles.sectionHeaderRow}>
-                            <Text style={styles.sectionHeaderTitle}>EXPRESS PROTOCOL PRESETS</Text>
+                            <Text style={styles.sectionHeaderTitle}>QUICK WORKOUTS</Text>
                             <Text style={styles.sectionHeaderCount}>{CURATED_PRESET_PACKS.length} PRESETS</Text>
                         </View>
                         {CURATED_PRESET_PACKS.map((pack) => (
@@ -705,7 +696,6 @@ export default function CustomWorkoutScreen({ navigation }) {
                                 const isFav = favorites.has(ex.name);
                                 const pr = prRecords[ex.name];
                                 const suggested = getSuggestedWeight(ex.name);
-                                const muscleColor = getMuscleColor(ex.muscleGroup);
 
                                 return (
                                     <ExerciseSelectCard
@@ -716,7 +706,6 @@ export default function CustomWorkoutScreen({ navigation }) {
                                         isFav={isFav}
                                         pr={pr}
                                         suggestedWeight={suggested}
-                                        muscleColor={muscleColor}
                                         onToggleSelect={() => toggleSelect(ex.name)}
                                         onToggleFavorite={() => toggleFavorite(ex.name)}
                                     />
@@ -867,7 +856,6 @@ function ExerciseSelectCard({
     isFav,
     pr,
     suggestedWeight,
-    muscleColor,
     onToggleSelect,
     onToggleFavorite,
 }) {
@@ -888,52 +876,36 @@ function ExerciseSelectCard({
 
             {/* Exercise Info */}
             <View style={styles.exCardInfo}>
-                <View style={styles.exCardTopRow}>
-                    <View style={[styles.muscleBadge, { backgroundColor: `${muscleColor}1A`, borderColor: `${muscleColor}4D` }]}>
-                        <Text style={[styles.muscleBadgeText, { color: muscleColor }]}>
-                            {(ex.primaryTarget || ex.muscleGroup).toUpperCase()}
-                        </Text>
-                    </View>
-                    {ex.isCompound && (
-                        <View style={styles.tierBadgeCompound}>
-                            <Text style={styles.tierBadgeTextCompound}>⚡ COMPOUND</Text>
-                        </View>
-                    )}
-                    {ex.isMaxReps && (
-                        <View style={styles.tierBadgePump}>
-                            <Text style={styles.tierBadgeTextPump}>🔥 MAX REPS</Text>
-                        </View>
-                    )}
-                </View>
-
-                <Text style={[styles.exCardName, isSelected && { color: "#FFFFFF" }]} numberOfLines={1}>
+                <Text style={[styles.exCardName, isSelected && { color: "#FFFFFF" }]} numberOfLines={2}>
                     {ex.name}
                 </Text>
 
                 <View style={styles.exCardMetaRow}>
                     <Text style={styles.exCardMetaText}>
-                        {ex.sets} sets · {ex.type === "reps" ? `${ex.reps || 12} reps` : `${ex.activeTimeSec}s`} · {ex.restTimeSec}s rest
+                        {ex.sets} sets · {ex.type === "reps" ? `${ex.reps || ex.repRange || 12} reps` : `${ex.activeTimeSec}s`} · {ex.restTimeSec}s rest
                     </Text>
                 </View>
 
                 {/* PR or Suggested Load Callout */}
-                <View style={styles.exCardFooterRow}>
-                    {pr && pr.maxWeightKg > 0 ? (
-                        <View style={styles.prBadge}>
-                            <Ionicons name="trophy" size={10} color={COLORS.primary} style={{ marginRight: 4 }} />
-                            <Text style={styles.prBadgeText}>
-                                PR: {pr.maxWeightKg}kg × {pr.maxReps || 1} reps
-                            </Text>
-                        </View>
-                    ) : suggestedWeight ? (
-                        <View style={styles.suggestedBadge}>
-                            <Ionicons name="trending-up" size={10} color={COLORS.accent} style={{ marginRight: 4 }} />
-                            <Text style={styles.suggestedBadgeText}>
-                                Target: {suggestedWeight}
-                            </Text>
-                        </View>
-                    ) : null}
-                </View>
+                {isSelected && (pr?.maxWeightKg > 0 || !!suggestedWeight) && (
+                    <View style={styles.exCardFooterRow}>
+                        {pr && pr.maxWeightKg > 0 ? (
+                            <View style={styles.prBadge}>
+                                <Ionicons name="trophy" size={10} color={COLORS.primary} style={{ marginRight: 4 }} />
+                                <Text style={styles.prBadgeText}>
+                                    PR: {pr.maxWeightKg}kg × {pr.maxReps || 1} reps
+                                </Text>
+                            </View>
+                        ) : suggestedWeight ? (
+                            <View style={styles.suggestedBadge}>
+                                <Ionicons name="trending-up" size={10} color={COLORS.accent} style={{ marginRight: 4 }} />
+                                <Text style={styles.suggestedBadgeText}>
+                                    Target: {suggestedWeight}
+                                </Text>
+                            </View>
+                        ) : null}
+                    </View>
+                )}
             </View>
 
             {/* Favorite Star Button */}
@@ -1082,13 +1054,6 @@ const styles = StyleSheet.create({
         fontFamily: FAMILY.bold,
         color: "#FFFFFF",
         letterSpacing: 1,
-    },
-    headerSubtitle: {
-        fontSize: 8,
-        fontFamily: FAMILY.monoBold,
-        color: COLORS.textMuted,
-        letterSpacing: 1,
-        marginTop: 1,
     },
     countBadge: {
         paddingHorizontal: 9,
@@ -1273,51 +1238,6 @@ const styles = StyleSheet.create({
     },
     exCardInfo: {
         flex: 1,
-    },
-    exCardTopRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        marginBottom: 3,
-    },
-    muscleBadge: {
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: RADIUS.xs,
-        borderWidth: 0.5,
-    },
-    muscleBadgeText: {
-        fontSize: 8,
-        fontFamily: FAMILY.monoBold,
-        letterSpacing: 0.5,
-    },
-    tierBadgeCompound: {
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: RADIUS.xs,
-        backgroundColor: "rgba(255, 149, 0, 0.12)",
-        borderWidth: 0.5,
-        borderColor: "rgba(255, 149, 0, 0.35)",
-    },
-    tierBadgeTextCompound: {
-        fontSize: 8,
-        fontFamily: FAMILY.monoBold,
-        color: "#FF9500",
-        letterSpacing: 0.5,
-    },
-    tierBadgePump: {
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: RADIUS.xs,
-        backgroundColor: "rgba(227, 30, 36, 0.12)",
-        borderWidth: 0.5,
-        borderColor: "rgba(227, 30, 36, 0.35)",
-    },
-    tierBadgeTextPump: {
-        fontSize: 8,
-        fontFamily: FAMILY.monoBold,
-        color: COLORS.primary,
-        letterSpacing: 0.5,
     },
     exCardName: {
         fontSize: 13.5,

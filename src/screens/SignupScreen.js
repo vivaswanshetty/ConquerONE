@@ -133,7 +133,6 @@ export default function SignupScreen({ navigation }) {
                 >
                     {/* Header */}
                     <View style={styles.header}>
-                        <Text style={styles.eyebrow}>BEGIN YOUR JOURNEY</Text>
                         <Text style={styles.title}>CREATE{"\n"}ACCOUNT</Text>
                     </View>
 
@@ -293,17 +292,6 @@ export default function SignupScreen({ navigation }) {
                                 <Text style={styles.socialBtnText}>GOOGLE</Text>
                             </TouchableOpacity>
 
-                            {Platform.OS === 'ios' && (
-                                <TouchableOpacity style={[styles.socialBtn, { opacity: 0.5 }]} onPress={() => showDialog({
-                                    title: "COMING SOON",
-                                    message: "Apple Sign-In will be available once we enroll in the Apple Developer Program.",
-                                    confirmText: "CLOSE",
-                                    singleButton: true
-                                })} activeOpacity={0.7}>
-                                    <Ionicons name="logo-apple" size={18} color="#fff" />
-                                    <Text style={styles.socialBtnText}>COMING SOON</Text>
-                                </TouchableOpacity>
-                            )}
                         </View>
                     </View>
 
@@ -325,7 +313,6 @@ const styles = StyleSheet.create({
     scroll: { paddingHorizontal: SPACING.base, flexGrow: 1 },
 
     header: { marginBottom: 40 },
-    eyebrow: { fontSize: 10, fontFamily: FAMILY.semibold, color: COLORS.textMuted, letterSpacing: 4, marginBottom: 12 },
     title: { fontSize: 48, fontFamily: FAMILY.accent2, color: COLORS.text, letterSpacing: -2, lineHeight: 48 },
 
     form: { gap: 18, marginBottom: 32 },

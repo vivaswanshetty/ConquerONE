@@ -1,3 +1,4 @@
+import Disclosure from "../components/Disclosure";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
     View, Text, ScrollView, TouchableOpacity, StyleSheet,
@@ -17,7 +18,7 @@ import { auth } from "../utils/firebase";
 import { useAuth } from "../context/AuthContext";
 import { useNotification } from "../context/NotificationContext";
 import { getStreak, getTotalWorkouts, getStreakLocal, getTotalWorkoutsLocal } from "../utils/storage";
-import { COLORS, SPACING, FAMILY, APP_VERSION, RADIUS } from "../utils/theme";
+import { COLORS, SPACING, FAMILY, RADIUS } from "../utils/theme";
 import { uploadImage } from "../utils/cloudStorage";
 import { scheduleBirthdayWishes } from "../utils/notifications";
 import { requestHealthPermissions, getDailyStats, isHealthConnected, disconnectHealth, openHealthConnectPlayStore } from "../utils/health";
@@ -772,127 +773,116 @@ export default function ProfileScreen({ navigation }) {
                     />
                 </ProfileCard>
 
-                {/* ── 4. Connected Services & Ecosystem ── */}
-                <SectionHeader title="INTEGRATIONS & SYNC" icon="sync-outline" />
-                <ProfileCard>
-                    {/* Google Fit / Health Connect */}
-                    <View style={[styles.serviceRow, styles.rowBorder]}>
-                        <View style={[styles.serviceIconWrap, healthStatus === "active" && styles.serviceIconActive]}>
-                            <Ionicons
-                                name={healthStatus === "active" ? "heart" : "heart-outline"}
-                                size={18}
-                                color={healthStatus === "active" ? "#FF2D55" : COLORS.textSub}
-                            />
-                        </View>
-                        <View style={{ flex: 1, marginRight: 8 }}>
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                                <Text style={styles.serviceTitle}>Health Connect</Text>
-                                {healthStatus === "active" && (
-                                    <View style={styles.liveBadgeMini}>
-                                        <Animated.View style={[styles.liveDotMini, { opacity: liveDotOpacity }]} />
-                                        <Text style={styles.liveBadgeTextMini}>SYNCED</Text>
-                                    </View>
-                                )}
+                <Disclosure title="Connected services and sync" icon="sync-outline" inset={20}>
+                    <ProfileCard>
+                        {/* Google Fit / Health Connect */}
+                        <View style={[styles.serviceRow, styles.rowBorder]}>
+                            <View style={[styles.serviceIconWrap, healthStatus === "active" && styles.serviceIconActive]}>
+                                <Ionicons
+                                    name={healthStatus === "active" ? "heart" : "heart-outline"}
+                                    size={18}
+                                    color={healthStatus === "active" ? "#FF2D55" : COLORS.textSub}
+                                />
                             </View>
-                            <Text style={styles.serviceSub} numberOfLines={1}>
-                                {healthStatus === "active" ? "Linked to Health Connect" : "Sync steps, activity & calories"}
-                            </Text>
-                        </View>
-                        <TouchableOpacity
-                            style={[styles.serviceAction, healthStatus === "active" && styles.serviceActionConnected]}
-                            onPress={handleSyncNow}
-                            activeOpacity={0.7}
-                        >
-                            {syncing ? (
-                                <ActivityIndicator size="small" color={COLORS.text} />
-                            ) : (
-                                <Text style={[styles.serviceActionText, healthStatus === "active" && { color: COLORS.textSub }]}>
-                                    {healthStatus === "active" ? "DISCONNECT" : "CONNECT"}
+                            <View style={{ flex: 1, marginRight: 8 }}>
+                                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                                    <Text style={styles.serviceTitle}>Health Connect</Text>
+                                    {healthStatus === "active" && (
+                                        <View style={styles.liveBadgeMini}>
+                                            <Animated.View style={[styles.liveDotMini, { opacity: liveDotOpacity }]} />
+                                            <Text style={styles.liveBadgeTextMini}>SYNCED</Text>
+                                        </View>
+                                    )}
+                                </View>
+                                <Text style={styles.serviceSub} numberOfLines={1}>
+                                    {healthStatus === "active" ? "Linked to Health Connect" : "Sync steps, activity & calories"}
                                 </Text>
-                            )}
-                        </TouchableOpacity>
-                    </View>
-
-                    {/* Firebase Cloud Sync */}
-                    <View style={styles.serviceRow}>
-                        <View style={[styles.serviceIconWrap, styles.serviceIconActive]}>
-                            <Ionicons name="cloud-done" size={18} color="#30D158" />
+                            </View>
+                            <TouchableOpacity
+                                style={[styles.serviceAction, healthStatus === "active" && styles.serviceActionConnected]}
+                                onPress={handleSyncNow}
+                                activeOpacity={0.7}
+                            >
+                                {syncing ? (
+                                    <ActivityIndicator size="small" color={COLORS.text} />
+                                ) : (
+                                    <Text style={[styles.serviceActionText, healthStatus === "active" && { color: COLORS.textSub }]}>
+                                        {healthStatus === "active" ? "DISCONNECT" : "CONNECT"}
+                                    </Text>
+                                )}
+                            </TouchableOpacity>
                         </View>
-                        <View style={{ flex: 1 }}>
-                            <Text style={styles.serviceTitle}>Firebase Cloud Backup</Text>
-                            <Text style={styles.serviceSub}>Encrypted real-time synchronization</Text>
+
+                        {/* Firebase Cloud Sync */}
+                        <View style={styles.serviceRow}>
+                            <View style={[styles.serviceIconWrap, styles.serviceIconActive]}>
+                                <Ionicons name="cloud-done" size={18} color="#30D158" />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.serviceTitle}>Firebase Cloud Backup</Text>
+                                <Text style={styles.serviceSub}>Encrypted real-time synchronization</Text>
+                            </View>
+                            <View style={styles.liveBadge}>
+                                <Animated.View style={[styles.liveDot, { opacity: liveDotOpacity }]} />
+                                <Text style={styles.liveBadgeText}>ACTIVE</Text>
+                            </View>
                         </View>
-                        <View style={styles.liveBadge}>
-                            <Animated.View style={[styles.liveDot, { opacity: liveDotOpacity }]} />
-                            <Text style={styles.liveBadgeText}>ACTIVE</Text>
-                        </View>
-                    </View>
-                </ProfileCard>
+                    </ProfileCard>
+                </Disclosure>
+                <Disclosure title="Security and privacy" icon="shield-checkmark-outline" inset={20}>
+                    <ProfileCard>
+                        <ActionRow
+                            icon="lock-closed-outline"
+                            label="Change Password"
+                            sublabel={pwLoading ? "Sending reset link..." : "Receive password reset link via email"}
+                            onPress={handleChangePassword}
+                        />
 
-                {/* ── 5. Security, Privacy & Data ── */}
-                <SectionHeader title="SECURITY & PRIVACY" icon="shield-checkmark-outline" />
-                <ProfileCard>
-                    <ActionRow
-                        icon="lock-closed-outline"
-                        label="Change Password"
-                        sublabel={pwLoading ? "Sending reset link..." : "Receive password reset link via email"}
-                        onPress={handleChangePassword}
-                    />
+                        <ActionRow
+                            icon="shield-outline"
+                            label="Data Governance & Privacy"
+                            sublabel="End-to-end encrypted storage policy"
+                            onPress={() => {
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                showDialog({
+                                    title: "DATA & PRIVACY",
+                                    message: "Your workout logs and athlete statistics are stored securely on Firebase with end-to-end encrypted infrastructure.\n\n• Zero data selling or third-party sharing\n• Automated cloud recovery\n• Complete account deletion on request\n\nContact support@conquer-one.app for privacy requests.",
+                                    confirmText: "CLOSE",
+                                    singleButton: true,
+                                    isDestructive: false
+                                });
+                            }}
+                        />
 
-                    <ActionRow
-                        icon="shield-outline"
-                        label="Data Governance & Privacy"
-                        sublabel="End-to-end encrypted storage policy"
-                        onPress={() => {
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                            showDialog({
-                                title: "DATA & PRIVACY",
-                                message: "Your workout logs and athlete statistics are stored securely on Firebase with end-to-end encrypted infrastructure.\n\n• Zero data selling or third-party sharing\n• Automated cloud recovery\n• Complete account deletion on request\n\nContact support@conquer-one.app for privacy requests.",
-                                confirmText: "CLOSE",
-                                singleButton: true,
-                                isDestructive: false
-                            });
-                        }}
-                    />
-
-                    <ActionRow
-                        icon="trash-outline"
-                        label="Delete Account & Data"
-                        sublabel="Permanently wipe all logs and metrics"
-                        isDestructive
-                        onPress={() => {
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                            showDialog({
-                                title: "DELETE ACCOUNT?",
-                                message: "This will permanently wipe your account, history, personal records, and streaks. This action cannot be reversed.",
-                                confirmText: "DELETE",
-                                cancelText: "CANCEL",
-                                isDestructive: true,
-                                singleButton: false,
-                                onConfirm: () => {
-                                    showDialog({
-                                        title: "CONTACT SUPPORT",
-                                        message: "Please contact support@conquer-one.app to finalize immediate account deletion.",
-                                        confirmText: "CLOSE",
-                                        singleButton: true,
-                                        isDestructive: false
-                                    });
-                                }
-                            });
-                        }}
-                        last
-                    />
-                </ProfileCard>
-
-                {/* ── 6. Compact Brand Footer ── */}
-                <View style={styles.footerSection}>
-                    <View style={styles.footerDivider} />
-                    <Text style={styles.footerBrand}>CONQUER ONE · {APP_VERSION}</Text>
-                    <Text style={styles.footerAuthor}>
-                        BUILT FOR PERFORMANCE BY <Text style={{ color: COLORS.primary, fontFamily: FAMILY.bold }}>VIVASWAN SHETTY</Text>
-                    </Text>
-                </View>
-
+                        <ActionRow
+                            icon="trash-outline"
+                            label="Delete Account & Data"
+                            sublabel="Permanently wipe all logs and metrics"
+                            isDestructive
+                            onPress={() => {
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                                showDialog({
+                                    title: "DELETE ACCOUNT?",
+                                    message: "This will permanently wipe your account, history, personal records, and streaks. This action cannot be reversed.",
+                                    confirmText: "DELETE",
+                                    cancelText: "CANCEL",
+                                    isDestructive: true,
+                                    singleButton: false,
+                                    onConfirm: () => {
+                                        showDialog({
+                                            title: "CONTACT SUPPORT",
+                                            message: "Please contact support@conquer-one.app to finalize immediate account deletion.",
+                                            confirmText: "CLOSE",
+                                            singleButton: true,
+                                            isDestructive: false
+                                        });
+                                    }
+                                });
+                            }}
+                            last
+                        />
+                    </ProfileCard>
+                </Disclosure>
             </ScrollView>
 
             <EditModal
@@ -1342,30 +1332,6 @@ const styles = StyleSheet.create({
     },
 
     /* Footer */
-    footerSection: {
-        alignItems: 'center',
-        paddingTop: 24,
-        paddingBottom: 10,
-        gap: 4,
-    },
-    footerDivider: {
-        width: 28,
-        height: 1,
-        backgroundColor: 'rgba(255,255,255,0.08)',
-        marginBottom: 6,
-    },
-    footerBrand: {
-        fontSize: 9,
-        fontFamily: FAMILY.mono,
-        color: COLORS.textMuted,
-        letterSpacing: 1.2,
-    },
-    footerAuthor: {
-        fontSize: 8.5,
-        fontFamily: FAMILY.medium,
-        color: COLORS.textMuted,
-        letterSpacing: 0.4,
-    },
 
     /* Modal */
     modalOverlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.85)" },

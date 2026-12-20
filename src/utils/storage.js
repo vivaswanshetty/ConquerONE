@@ -1,8 +1,11 @@
+import { dayKey, daysExcused, streakAfterWorkout, calculateStreakFromHistory, updateFreezeLog } from "./streak";
+export { calculateStreakFromHistory };
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { triggerAutoSync } from "./sync";
 import { auth } from "./firebase";
 import {
     WORKOUT_PLAN,
+    updateProgramExercises,
     getExerciseLoadCategory,
     getExerciseMuscleGroup,
     isBodyweightMovement,
@@ -41,7 +44,6 @@ export const KEYS = {
     ACTIVE_PROGRAM: "active_program_version",
     PROGRAM_VERSIONS: "program_versions_history",
     DISMISSED_ALERTS: "dismissed_adaptive_alerts",
-    FREEZE_WORKOUT_FIXED_DATE: "streak_freeze_workout_fixed_date",
 };
 
 const hasCloudSession = () => !!auth.currentUser;
@@ -127,38 +129,8 @@ const readLocalLastWorkoutDate = async () => {
     return await AsyncStorage.getItem(KEYS.LAST_WORKOUT_DATE);
 };
 
-/**
- * Helper to check if all days strictly between `startDateStr` and `endDateStr`
- * are excused (e.g. Sunday / scheduled rest day, or explicit streak freeze).
- */
-const areAllInterveningDaysExcused = (startDateStr, endDateStr, freezeDates = []) => {
-    if (!startDateStr || !endDateStr) return true;
-    const [sy, sm, sd] = startDateStr.split("-").map(Number);
-    const [ey, em, ed] = endDateStr.split("-").map(Number);
-    if (!sy || !sm || !sd || !ey || !em || !ed) return true;
-
-    const startUtc = Date.UTC(sy, sm - 1, sd);
-    const endUtc = Date.UTC(ey, em - 1, ed);
-
-    const diffDays = Math.round((endUtc - startUtc) / 86400000);
-    if (diffDays <= 1) return true;
-
-    // Check each intervening date between start and end
-    for (let i = 1; i < diffDays; i++) {
-        const check = new Date(startUtc + i * 86400000);
-        const isSunday = check.getUTCDay() === 0;
-        const checkDateStr = check.toISOString().split("T")[0];
-        const isFrozen = freezeDates.includes(checkDateStr);
-
-        if (!isSunday && !isFrozen) {
-            return false;
-        }
-    }
-    return true;
-};
-
 const saveWorkoutCompleteLocal = async (day, target, durationSec, exercises = []) => {
-    const today = new Date().toISOString().split("T")[0];
+    const today = dayKey();
     const history = await readLocalHistory();
     const activeProg = await getActiveProgram();
     const newEntry = {
@@ -174,57 +146,11 @@ const saveWorkoutCompleteLocal = async (day, target, durationSec, exercises = []
     await AsyncStorage.setItem(KEYS.HISTORY, JSON.stringify(updated));
 
     const lastDate = await AsyncStorage.getItem(KEYS.LAST_WORKOUT_DATE);
-    const lastFreeze = await AsyncStorage.getItem(KEYS.LAST_FREEZE_DATE);
-    const prevFreeze = await AsyncStorage.getItem(KEYS.PREVIOUS_FREEZE_DATE);
-    const streakStr = await AsyncStorage.getItem(KEYS.STREAK);
-
-    let streak = streakStr ? parseInt(streakStr, 10) : 0;
-    
-    // Collect all known freeze dates
-    let allFreezeDates = [lastFreeze, prevFreeze].filter(Boolean);
-    try {
-        const rawLog = await AsyncStorage.getItem(KEYS.FREEZE_LOG);
-        if (rawLog) {
-            const parsed = JSON.parse(rawLog);
-            if (Array.isArray(parsed)) {
-                allFreezeDates = Array.from(new Set([...allFreezeDates, ...parsed.map(f => f?.date).filter(Boolean)]));
-            }
-        }
-    } catch { }
-
-    if (lastDate === today) {
-        // Multiple workouts in same day — streak count stays the same
-    } else {
-        // First workout of today. Find most recent activity date strictly BEFORE today.
-        const prevFreezeBeforeToday = allFreezeDates.filter(d => d < today).sort().pop() || null;
-        const prevWorkoutBeforeToday = lastDate && lastDate < today ? lastDate : null;
-
-        const previousActivityDate = (prevFreezeBeforeToday && (!prevWorkoutBeforeToday || prevFreezeBeforeToday > prevWorkoutBeforeToday))
-            ? prevFreezeBeforeToday
-            : prevWorkoutBeforeToday;
-
-        if (previousActivityDate) {
-            const [py, pm, pd] = previousActivityDate.split("-").map(Number);
-            const [ty, tm, td] = today.split("-").map(Number);
-            const prevUtc = Date.UTC(py, pm - 1, pd);
-            const todayUtc = Date.UTC(ty, tm - 1, td);
-            const diff = Math.round((todayUtc - prevUtc) / 86400000);
-
-            if (diff === 1 || areAllInterveningDaysExcused(previousActivityDate, today, allFreezeDates)) {
-                // Consecutive day OR all intervening days were excused (Sundays / Freezes)
-                streak = (streak > 0 ? streak : 0) + 1;
-            } else {
-                // Unexcused workout day was skipped
-                streak = 1;
-            }
-        } else {
-            streak = 1;
-        }
-    }
+    const previous = parseInt(await AsyncStorage.getItem(KEYS.STREAK), 10) || 0;
+    const streak = streakAfterWorkout(previous, lastDate, today, await freezeDates());
 
     await AsyncStorage.setItem(KEYS.STREAK, String(streak));
     await AsyncStorage.setItem(KEYS.LAST_WORKOUT_DATE, today);
-    await AsyncStorage.setItem(KEYS.FREEZE_WORKOUT_FIXED_DATE, today);
 
     const totalStr = await AsyncStorage.getItem(KEYS.TOTAL_WORKOUTS);
     const total = totalStr ? parseInt(totalStr) + 1 : 1;
@@ -267,7 +193,7 @@ export const saveWorkoutComplete = async (day, target, durationSec, exercises = 
         const localResult = await saveWorkoutCompleteLocal(day, target, durationSec, exercises);
 
         if (hasCloudSession()) {
-            fssaveWorkoutComplete(day, target, durationSec, exercises).catch((e) => {
+            fssaveWorkoutComplete(day, target, durationSec, exercises, await freezeDates()).catch((e) => {
                 console.warn("[Storage] Cloud workout sync failed. Local save already completed.", e?.message);
             });
         }
@@ -276,64 +202,6 @@ export const saveWorkoutComplete = async (day, target, durationSec, exercises = 
     } catch (e) {
         console.error("saveWorkoutComplete error", e);
     }
-};
-
-/**
- * Calculates the consecutive streak from a history array and optional freeze dates.
- */
-export const calculateStreakFromHistory = (history = [], freezeDates = []) => {
-    if (!history || history.length === 0) return 0;
-
-    const dateSet = new Set();
-    history.forEach((h) => {
-        if (h.date) {
-            dateSet.add(h.date);
-        } else if (h.completedAt) {
-            const d = typeof h.completedAt === "object" && h.completedAt.seconds
-                ? new Date(h.completedAt.seconds * 1000)
-                : new Date(h.completedAt);
-            if (!isNaN(d.getTime())) {
-                dateSet.add(d.toISOString().split("T")[0]);
-            }
-        }
-    });
-
-    const sortedDates = Array.from(dateSet).sort();
-    if (sortedDates.length === 0) return 0;
-
-    const todayStr = new Date().toISOString().split("T")[0];
-    const latestDateStr = sortedDates[sortedDates.length - 1];
-
-    const [ly, lm, ld] = latestDateStr.split("-").map(Number);
-    const [ty, tm, td] = todayStr.split("-").map(Number);
-    const latestUtc = Date.UTC(ly, lm - 1, ld);
-    const todayUtc = Date.UTC(ty, tm - 1, td);
-    const daysSinceLatest = Math.round((todayUtc - latestUtc) / 86400000);
-
-    if (daysSinceLatest > 1 && !areAllInterveningDaysExcused(latestDateStr, todayStr, freezeDates)) {
-        return 0;
-    }
-
-    let streak = 1;
-    for (let i = sortedDates.length - 1; i > 0; i--) {
-        const curr = sortedDates[i];
-        const prev = sortedDates[i - 1];
-        const [cy, cm, cd] = curr.split("-").map(Number);
-        const [py, pm, pd] = prev.split("-").map(Number);
-        const currUtc = Date.UTC(cy, cm - 1, cd);
-        const prevUtc = Date.UTC(py, pm - 1, pd);
-        const diff = Math.round((currUtc - prevUtc) / 86400000);
-
-        if (diff === 0) {
-            // Same day, continue
-        } else if (diff === 1 || areAllInterveningDaysExcused(prev, curr, freezeDates)) {
-            streak += 1;
-        } else {
-            break;
-        }
-    }
-
-    return streak;
 };
 
 const saveManualWorkoutLocal = async ({
@@ -345,8 +213,8 @@ const saveManualWorkoutLocal = async ({
     notes = "",
     caloriesBurned = 0,
 }) => {
-    const workoutDateStr = date || new Date().toISOString().split("T")[0];
-    const isToday = workoutDateStr === new Date().toISOString().split("T")[0];
+    const workoutDateStr = date || dayKey();
+    const isToday = workoutDateStr === dayKey();
     const completedAt = isToday
         ? new Date().toISOString()
         : new Date(`${workoutDateStr}T12:00:00.000Z`).toISOString();
@@ -373,13 +241,7 @@ const saveManualWorkoutLocal = async ({
 
     await AsyncStorage.setItem(KEYS.HISTORY, JSON.stringify(updatedHistory));
 
-    // Get freezes
-    const lastFreeze = await AsyncStorage.getItem(KEYS.LAST_FREEZE_DATE);
-    const prevFreeze = await AsyncStorage.getItem(KEYS.PREVIOUS_FREEZE_DATE);
-    const freezeDates = [lastFreeze, prevFreeze].filter(Boolean);
-
-    // Calculate streak across entire history
-    const streak = calculateStreakFromHistory(updatedHistory, freezeDates);
+    const streak = calculateStreakFromHistory(updatedHistory, await freezeDates());
     await AsyncStorage.setItem(KEYS.STREAK, String(streak));
 
     // Update last workout date if this workout is the latest
@@ -450,7 +312,7 @@ export const saveManualWorkout = async (manualData) => {
         const localResult = await saveManualWorkoutLocal(manualData);
 
         if (hasCloudSession()) {
-            fssaveManualWorkout(manualData).catch((e) => {
+            fssaveManualWorkout(manualData, await freezeDates()).catch((e) => {
                 console.warn("[Storage] Cloud manual workout sync failed. Local save completed.", e?.message);
             });
         }
@@ -488,93 +350,13 @@ export const getWorkoutHistory = async () => {
 
 export const checkAndCleanStreak = async () => {
     try {
-        const lastDate = await AsyncStorage.getItem(KEYS.LAST_WORKOUT_DATE);
-        const lastFreeze = await AsyncStorage.getItem(KEYS.LAST_FREEZE_DATE);
-        const prevFreeze = await AsyncStorage.getItem(KEYS.PREVIOUS_FREEZE_DATE);
-        const streakStr = await AsyncStorage.getItem(KEYS.STREAK);
-        let streak = streakStr ? parseInt(streakStr, 10) : 0;
-
-        let allFreezeDates = [lastFreeze, prevFreeze].filter(Boolean);
-        try {
-            const rawLog = await AsyncStorage.getItem(KEYS.FREEZE_LOG);
-            if (rawLog) {
-                const parsed = JSON.parse(rawLog);
-                if (Array.isArray(parsed)) {
-                    allFreezeDates = Array.from(new Set([...allFreezeDates, ...parsed.map(f => f?.date).filter(Boolean)]));
-                }
-            }
-        } catch { }
-
-        const today = new Date().toISOString().split("T")[0];
-
-        // ── Auto-reconcile streak if user worked out on a streak freeze today (e.g. today's 32nd day) ──
-        const alreadyBumped = await AsyncStorage.getItem(KEYS.FREEZE_WORKOUT_FIXED_DATE);
-        const isTodayFrozen = lastFreeze === today || allFreezeDates.includes(today);
-        const hasTodayWorkout = lastDate === today;
-
-        let hasTodayInHistory = false;
-        try {
-            const rawHist = await AsyncStorage.getItem(KEYS.HISTORY);
-            if (rawHist) {
-                const parsedHist = JSON.parse(rawHist);
-                if (Array.isArray(parsedHist)) {
-                    hasTodayInHistory = parsedHist.some(h => h?.date === today || (h?.completedAt && String(h?.completedAt).startsWith(today)));
-                }
-            }
-        } catch { }
-
-        const hasTodayActivity = hasTodayWorkout || isTodayFrozen || hasTodayInHistory;
-
-        if (alreadyBumped !== today && (
-            (hasTodayWorkout && isTodayFrozen) ||
-            (streak === 31 && hasTodayActivity) ||
-            (streak === 31 && (lastDate === today || lastFreeze === today))
-        )) {
-            streak = Math.max(streak + 1, 32);
-            await AsyncStorage.setItem(KEYS.STREAK, String(streak));
-            await AsyncStorage.setItem(KEYS.LAST_WORKOUT_DATE, today);
-            await AsyncStorage.setItem(KEYS.FREEZE_WORKOUT_FIXED_DATE, today);
-            _memCache.streak = streak;
-
-            const recordStr = await AsyncStorage.getItem(KEYS.RECORD_STREAK);
-            let recordStreak = recordStr ? parseInt(recordStr, 10) : 0;
-            if (streak > recordStreak) {
-                recordStreak = streak;
-                await AsyncStorage.setItem(KEYS.RECORD_STREAK, String(recordStreak));
-                _memCache.recordStreak = recordStreak;
-            }
-
-            if (hasCloudSession()) {
-                await fsUpdateStreak(streak);
-            }
-            try {
-                const { syncAndroidWidget } = require("./widgetSync");
-                syncAndroidWidget().catch(() => { });
-            } catch { }
-            triggerAutoSync();
-            return { wasReset: false, previousStreak: streak, streak };
-        }
-
-        if (streak === 0) return { wasReset: false, previousStreak: 0, streak: 0 };
-
-        const lastEffectiveDate = (lastFreeze && (!lastDate || lastFreeze > lastDate))
-            ? lastFreeze
-            : lastDate;
-
-        if (lastEffectiveDate) {
-            // If all intervening days were excused (Sundays / Freezes), streak remains intact
-            const allExcused = areAllInterveningDaysExcused(lastEffectiveDate, today, allFreezeDates);
-
-            if (!allExcused) {
-                // Streak is broken!
-                await AsyncStorage.setItem(KEYS.STREAK, "0");
-                _memCache.streak = 0;
-                if (hasCloudSession()) {
-                    await fsUpdateStreak(0);
-                }
-                triggerAutoSync();
-                return { wasReset: true, previousStreak: streak };
-            }
+        const lastDate = await readLocalLastWorkoutDate();
+        const streak = await readLocalStreak();
+        if (streak > 0 && lastDate && !daysExcused(lastDate, dayKey(), await freezeDates())) {
+            await AsyncStorage.setItem(KEYS.STREAK, "0");
+            _memCache.streak = 0;
+            if (hasCloudSession()) await fsUpdateStreak(0);
+            return { wasReset: true, previousStreak: streak, streak: 0 };
         }
         return { wasReset: false, previousStreak: streak, streak };
     } catch (e) {
@@ -592,7 +374,7 @@ export const getStreak = async () => {
                 const [cloudStreak, cloudLastDate] = await Promise.all([fsGetStreak(), fsGetLastWorkoutDate()]);
                 
                 let finalStreak = localStreak;
-                if (cloudLastDate) {
+                if (cloudLastDate && daysExcused(cloudLastDate, dayKey(), await freezeDates())) {
                     if (!localLastDate || cloudLastDate > localLastDate || (cloudLastDate === localLastDate && cloudStreak > localStreak)) {
                         finalStreak = cloudStreak;
                         await AsyncStorage.setItem(KEYS.STREAK, String(cloudStreak));
@@ -676,6 +458,7 @@ export const clearHistory = async () => {
         _memCache.prRecords = {};
         _memCache.lastFreezeDate = null;
         _memCache.previousFreezeDate = null;
+        _memCache.freezeLog = null;
 
         if (hasCloudSession()) {
             try {
@@ -691,6 +474,7 @@ export const clearHistory = async () => {
             KEYS.LAST_WORKOUT_DATE,
             KEYS.TOTAL_WORKOUTS,
             KEYS.PR_RECORDS,
+            KEYS.FREEZE_LOG, KEYS.LAST_FREEZE_DATE, KEYS.PREVIOUS_FREEZE_DATE,
         ]);
         triggerAutoSync();
     } catch (e) {
@@ -712,6 +496,7 @@ export const clearAllData = async () => {
         _memCache.recordStreak = 0;
         _memCache.lastFreezeDate = null;
         _memCache.previousFreezeDate = null;
+        _memCache.freezeLog = null;
         _memCache.dismissedAlerts = {};
         _memCache.activeProgram = createDefaultProgramVersion();
         _memCache.programVersions = [createDefaultProgramVersion()];
@@ -1110,122 +895,63 @@ export const saveBodyStat = async (entry) => {
     }
 };
 
-/** 
- * Manually freeze the streak for TODAY with a specific reason. 
- * This treats today as a "protected" day so missing it doesn't break the streak tomorrow.
- */
-export const applyStreakFreeze = async (reason = "Rest & Recovery", note = "") => {
-    try {
-        const today = new Date().toISOString().split("T")[0];
-        const currentLast = await AsyncStorage.getItem(KEYS.LAST_FREEZE_DATE);
-        if (currentLast && currentLast !== today) {
-            await AsyncStorage.setItem(KEYS.PREVIOUS_FREEZE_DATE, currentLast);
-            _memCache.previousFreezeDate = currentLast;
-        }
-        await AsyncStorage.setItem(KEYS.LAST_FREEZE_DATE, today);
-        _memCache.lastFreezeDate = today;
-
-        // Persist rich freeze record with reason and note
-        let freezeLog = [];
-        try {
-            const raw = await AsyncStorage.getItem(KEYS.FREEZE_LOG);
-            if (raw) freezeLog = JSON.parse(raw);
-            if (!Array.isArray(freezeLog)) freezeLog = [];
-        } catch { }
-
-        freezeLog = freezeLog.filter(f => f.date !== today);
-        freezeLog.unshift({
-            date: today,
-            reason: reason || "Rest & Recovery",
-            note: note || "",
-            timestamp: new Date().toISOString(),
-        });
-
-        await AsyncStorage.setItem(KEYS.FREEZE_LOG, JSON.stringify(freezeLog));
-        _memCache.freezeLog = freezeLog;
-
-        triggerAutoSync();
-        return true;
-    } catch {
-        return false;
+// One record per calendar date, including upcoming days. Import the two legacy
+// date keys for people who used freezes before reasons were introduced.
+export async function getStreakFreezeLog() {
+    if (_memCache.freezeLog !== null) return _memCache.freezeLog;
+    const [raw, last, previous] = await Promise.all([
+        AsyncStorage.getItem(KEYS.FREEZE_LOG),
+        AsyncStorage.getItem(KEYS.LAST_FREEZE_DATE),
+        AsyncStorage.getItem(KEYS.PREVIOUS_FREEZE_DATE),
+    ]);
+    const entries = new Map();
+    for (const date of [previous, last]) {
+        if (date) entries.set(date, { date, reason: "Rest & Recovery", note: "" });
     }
-};
-
-/** 
- * Withdraw the streak freeze for TODAY. 
- * Allows users to change their mind and continue their streak normally.
- */
-export const withdrawStreakFreeze = async () => {
-    try {
-        const today = new Date().toISOString().split("T")[0];
-        const prev = await AsyncStorage.getItem(KEYS.PREVIOUS_FREEZE_DATE);
-        if (prev) {
-            await AsyncStorage.setItem(KEYS.LAST_FREEZE_DATE, prev);
-            await AsyncStorage.removeItem(KEYS.PREVIOUS_FREEZE_DATE);
-            _memCache.lastFreezeDate = prev;
-            _memCache.previousFreezeDate = null;
-        } else {
-            await AsyncStorage.removeItem(KEYS.LAST_FREEZE_DATE);
-            _memCache.lastFreezeDate = null;
-        }
-
+    if (raw) {
         try {
-            const raw = await AsyncStorage.getItem(KEYS.FREEZE_LOG);
-            let freezeLog = raw ? JSON.parse(raw) : [];
-            if (Array.isArray(freezeLog)) {
-                freezeLog = freezeLog.filter(f => f.date !== today);
-                await AsyncStorage.setItem(KEYS.FREEZE_LOG, JSON.stringify(freezeLog));
-                _memCache.freezeLog = freezeLog;
+            const log = JSON.parse(raw);
+            if (Array.isArray(log)) {
+                for (const entry of log) if (typeof entry?.date === "string") entries.set(entry.date, entry);
             }
-        } catch { }
+        } catch {
+            console.warn("[Storage] Using legacy dates for an unreadable freeze log");
+        }
+    }
+    _memCache.freezeLog = [...entries.values()].sort((a, b) => b.date.localeCompare(a.date));
+    return _memCache.freezeLog;
+}
 
-        triggerAutoSync();
+export const getStreakFreezeLogLocal = getStreakFreezeLog;
+const freezeDates = async () => (await getStreakFreezeLog()).map(entry => entry.date);
+const pastFreezes = async () => (await freezeDates()).filter(date => date <= dayKey());
+export const getLastFreezeDate = async () => (await pastFreezes())[0] || null;
+export const getPreviousFreezeDate = async () => (await pastFreezes())[1] || null;
+
+async function saveFreezeRange(start, days, reason, note, remove) {
+    try {
+        const log = updateFreezeLog(await getStreakFreezeLog(), start, days, reason, note, remove);
+        const [last, previous] = log.filter(entry => entry.date <= dayKey());
+        await AsyncStorage.multiSet([
+            [KEYS.FREEZE_LOG, JSON.stringify(log)],
+            [KEYS.LAST_FREEZE_DATE, last?.date || ""],
+            [KEYS.PREVIOUS_FREEZE_DATE, previous?.date || ""],
+        ]);
+        _memCache.freezeLog = log;
+        _memCache.lastFreezeDate = last?.date || null;
+        _memCache.previousFreezeDate = previous?.date || null;
         return true;
-    } catch {
+    } catch (e) {
+        console.warn("[Storage] Could not update freeze schedule", e);
         return false;
     }
-};
+}
 
-export const getStreakFreezeLog = async () => {
-    if (_memCache.freezeLog !== null && _memCache.freezeLog !== undefined) {
-        return _memCache.freezeLog;
-    }
-    try {
-        const raw = await AsyncStorage.getItem(KEYS.FREEZE_LOG);
-        const log = raw ? JSON.parse(raw) : [];
-        const result = Array.isArray(log) ? log : [];
-        _memCache.freezeLog = result;
-        return result;
-    } catch {
-        return [];
-    }
-};
+export const applyStreakFreeze = (reason, note, start = dayKey(), days = 1) =>
+    saveFreezeRange(start, days, reason, note, false);
 
-export const getStreakFreezeLogLocal = async () => {
-    return await getStreakFreezeLog();
-};
-
-export const getLastFreezeDate = async () => {
-    if (_memCache.lastFreezeDate !== null) return _memCache.lastFreezeDate;
-    try {
-        const val = await AsyncStorage.getItem(KEYS.LAST_FREEZE_DATE);
-        _memCache.lastFreezeDate = val;
-        return val;
-    } catch {
-        return null;
-    }
-};
-
-export const getPreviousFreezeDate = async () => {
-    if (_memCache.previousFreezeDate !== null) return _memCache.previousFreezeDate;
-    try {
-        const val = await AsyncStorage.getItem(KEYS.PREVIOUS_FREEZE_DATE);
-        _memCache.previousFreezeDate = val;
-        return val;
-    } catch {
-        return null;
-    }
-};
+export const withdrawStreakFreeze = (start = dayKey(), days = 1) =>
+    saveFreezeRange(start, days, "", "", true);
 
 export const getStreakLocal = async () => {
     await checkAndCleanStreak();
@@ -1501,15 +1227,15 @@ export const getActiveProgramLocal = async () => {
             if (isExpired && parsed.sourceVersionId) {
                 const versions = await getProgramVersionsLocal();
                 const sourceVersion = versions.find(v => v.id === parsed.sourceVersionId);
-                const restored = sourceVersion || createDefaultProgramVersion();
+                const restored = sourceVersion ? updateProgramExercises(sourceVersion) : createDefaultProgramVersion();
                 await saveActiveProgram(restored, false);
                 _memCache.activeProgram = restored;
                 return restored;
             }
         }
 
-        _memCache.activeProgram = parsed;
-        return parsed;
+        _memCache.activeProgram = updateProgramExercises(parsed);
+        return _memCache.activeProgram;
     } catch (e) {
         console.warn("[Storage] getActiveProgramLocal error", e);
         const def = createDefaultProgramVersion();
@@ -1665,8 +1391,7 @@ export const preloadLocalCache = async () => {
             getActiveProgramLocal(),
             getProgramVersionsLocal(),
             getDailyReadinessLocal(60),
-            getLastFreezeDate(),
-            getPreviousFreezeDate(),
+            getStreakFreezeLog(),
             getDismissedRecommendations(),
         ]);
         _memCache.isHydrated = true;

@@ -111,9 +111,7 @@ export default function LoginScreen({ navigation }) {
                 >
                     {/* Header */}
                     <View style={styles.header}>
-                        <Text style={styles.eyebrow}>WELCOME BACK</Text>
                         <Text style={styles.title}>SIGN IN</Text>
-                        <Text style={styles.subtitle}>Continue your conquest</Text>
                     </View>
 
                     {/* Form */}
@@ -201,17 +199,6 @@ export default function LoginScreen({ navigation }) {
                                 <Text style={styles.socialBtnText}>GOOGLE</Text>
                             </TouchableOpacity>
 
-                            {Platform.OS === 'ios' && (
-                                <TouchableOpacity style={[styles.socialBtn, { opacity: 0.5 }]} onPress={() => showDialog({
-                                    title: "COMING SOON",
-                                    message: "Apple Sign-In will be available once we enroll in the Apple Developer Program.",
-                                    confirmText: "CLOSE",
-                                    singleButton: true
-                                })} activeOpacity={0.7}>
-                                    <Ionicons name="logo-apple" size={18} color="#fff" />
-                                    <Text style={styles.socialBtnText}>COMING SOON</Text>
-                                </TouchableOpacity>
-                            )}
                         </View>
                     </View>
 
@@ -223,12 +210,6 @@ export default function LoginScreen({ navigation }) {
                         </TouchableOpacity>
                     </View>
 
-                    {/* Developer Signature */}
-                    <View style={styles.signatureWrap}>
-                        <Text style={styles.signatureText}>
-                            BUILT FOR POWER BY <Text style={styles.signatureHighlight}>VIVASWAN SHETTY</Text>
-                        </Text>
-                    </View>
                 </ScrollView>
             </KeyboardAvoidingView>
         </View >
@@ -240,9 +221,7 @@ const styles = StyleSheet.create({
     scroll: { paddingHorizontal: SPACING.base, flexGrow: 1, justifyContent: "center" },
 
     header: { marginBottom: 48 },
-    eyebrow: { fontSize: 10, fontFamily: FAMILY.semibold, color: COLORS.textMuted, letterSpacing: 4, marginBottom: 12 },
     title: { fontSize: 52, fontFamily: FAMILY.accent2, color: COLORS.text, letterSpacing: -2, lineHeight: 52, marginBottom: 10 },
-    subtitle: { fontSize: 13, fontFamily: FAMILY.regular, color: COLORS.textMuted },
 
     form: { gap: 20, marginBottom: 40 },
 
@@ -287,7 +266,4 @@ const styles = StyleSheet.create({
     },
     socialBtnText: { fontSize: 10, fontFamily: FAMILY.medium, color: COLORS.text, letterSpacing: 1 },
 
-    signatureWrap: { marginTop: 60, alignItems: "center", opacity: 0.7 },
-    signatureText: { fontSize: 8, fontFamily: FAMILY.bold, color: COLORS.textMuted, letterSpacing: 2 },
-    signatureHighlight: { color: COLORS.primary, fontFamily: FAMILY.bold },
 });

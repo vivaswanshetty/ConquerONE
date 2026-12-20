@@ -1,7 +1,9 @@
+import Disclosure from "../components/Disclosure";
+import { dayKey, freezeSummary } from "../utils/streak";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
     View, Text, ScrollView, TouchableOpacity, StyleSheet,
-    Dimensions, StatusBar, Animated, ImageBackground, Image, Modal, Share, Easing,
+    AppState, Dimensions, StatusBar, Animated, ImageBackground, Image, Modal, Share, Easing,
 } from "react-native";
 import { ScrollView as GestureScrollView, TouchableOpacity as GestureTouchableOpacity } from "react-native-gesture-handler";
 import { LinearGradient } from "expo-linear-gradient";
@@ -9,13 +11,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WORKOUT_PLAN } from "../data/workoutData";
-import { COLORS, FONTS, SPACING, RADIUS, FAMILY, GRADIENTS, APP_VERSION } from "../utils/theme";
+import { COLORS, FONTS, SPACING, RADIUS, FAMILY, GRADIENTS } from "../utils/theme";
 import {
     getStreak, getTotalWorkouts, getLastWorkoutDate,
-    getLastFreezeDate, withdrawStreakFreeze, checkAndCleanStreak,
-    getStreakLocal, getTotalWorkoutsLocal, applyStreakFreeze,
-    getXP, getXPLocal, getRecordStreak, getRecordStreakLocal,
-    getWorkoutHistory, getWorkoutHistoryLocal, getPreviousFreezeDate,
+    checkAndCleanStreak,
+    getStreakLocal, getTotalWorkoutsLocal,
+    getRecordStreak, getRecordStreakLocal,
+    getWorkoutHistory, getWorkoutHistoryLocal,
     getActiveWorkoutSession, clearActiveWorkoutSession,
     getBodyStats, getBodyStatsLocal, getPRRecords, getPRRecordsLocal,
     getLatestUserBodyweight, getLatestUserBodyweightLocal,
@@ -28,24 +30,13 @@ import {
     getStreakFreezeLog, getStreakFreezeLogLocal,
 } from "../utils/storage";
 import {
-    getRolling7DayAverageBodyweight,
-    getRecentImprovements,
-    getWeeklyTrainingSummary,
     getAthleteAlerts,
-    getWorkoutDayTargets,
     getReadinessScore,
-    getProgramPerformanceSummary,
-    getWeeklyTrainingDistribution,
     getWeeklyProgramRecommendation,
     getMissedWorkoutAdvisory,
     getProposedDeloadPlan,
-    getVolumeRecommendation,
     getDailyAthleteCommand,
     getWeeklyAthleteRecap,
-    getAthleteAchievements,
-    getAthleteTimelineEvents,
-    getPreIndexedExerciseSessions,
-    normalizeToLocalDate,
 } from "../utils/analytics";
 import MaskedView from "@react-native-masked-view/masked-view";
 import * as Haptics from "expo-haptics";
@@ -53,17 +44,12 @@ import Svg, { Circle, Path, Defs, LinearGradient as SvgGradient, Stop, Text as S
 import WorkoutCalendar from "../components/WorkoutCalendar";
 import StreakFreezeModal from "../components/StreakFreezeModal";
 import ManualWorkoutModal from "../components/ManualWorkoutModal";
-import ExerciseDetailModal from "../components/ExerciseDetailModal";
 import ReadinessModal from "../components/ReadinessModal";
 import AthleteAlertCard from "../components/AthleteAlertCard";
-import ExerciseTargetCard from "../components/ExerciseTargetCard";
-import ProgramStatusCard from "../components/ProgramStatusCard";
 import AdaptiveRecommendationCard from "../components/AdaptiveRecommendationCard";
 import MissedWorkoutModal from "../components/MissedWorkoutModal";
 import DeloadProposalModal from "../components/DeloadProposalModal";
-import ProgramVersionBadge from "../components/ProgramVersionBadge";
 import SkeletonBlock from "../components/SkeletonBlock";
-import DailyDecisionCard from "../components/DailyDecisionCard";
 import WhyRecommendationModal from "../components/WhyRecommendationModal";
 import WeeklyRecapCard from "../components/WeeklyRecapCard";
 import ViewShot from "react-native-view-shot";
@@ -75,7 +61,6 @@ import { syncAndroidWidget } from "../utils/widgetSync";
 import { useAuth } from "../context/AuthContext";
 
 const { width } = Dimensions.get("window");
-const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function totalTime(day) {
     let s = 0;
@@ -166,95 +151,10 @@ function MetallicText({ text, style, height = 44 }) {
     );
 }
 
-function LiveStatusStrip({ total, streak, xp }) {
-    const currentRank = getRankData(total);
-    const nextRank = currentRank.index < RANKS.length - 1 ? RANKS[currentRank.index + 1] : null;
-    const progressInRank = nextRank
-        ? Math.min((total - currentRank.min) / (nextRank.min - currentRank.min), 1)
-        : 1;
-    const progressPercent = total === 0 ? 0 : Math.round(progressInRank * 100);
-
-    const items = total === 0 ? [
-        "WELCOME TO CONQUER ONE",
-        "START YOUR FIRST WORKOUT",
-        "6-DAY ELITE SPLIT",
-        "RANK · RECRUIT",
-    ] : [
-        `${total} SESSIONS LOGGED`,
-        `${streak} DAY STREAK`,
-        `${currentRank.title} · RANK`,
-        nextRank ? `${progressPercent}% TO ${nextRank.title}` : "100% MAX RANK",
-    ];
-
-    const [index, setIndex] = useState(0);
-    const textAnim = useRef(new Animated.Value(1)).current;
-    const dotPulse = useRef(new Animated.Value(1)).current;
-
-    useEffect(() => {
-        const pulse = Animated.loop(
-            Animated.sequence([
-                Animated.timing(dotPulse, { toValue: 0.3, duration: 900, useNativeDriver: true }),
-                Animated.timing(dotPulse, { toValue: 1, duration: 900, useNativeDriver: true }),
-            ])
-        );
-        pulse.start();
-        return () => pulse.stop();
-    }, []);
-
-    useEffect(() => {
-        let isMounted = true;
-        const cycle = () => {
-            if (!isMounted) return;
-            Animated.sequence([
-                Animated.delay(2100),
-                Animated.timing(textAnim, { toValue: 0, duration: 200, useNativeDriver: true }),
-            ]).start(({ finished }) => {
-                if (finished && isMounted) {
-                    setIndex((prev) => (prev + 1) % items.length);
-                    textAnim.setValue(0);
-                    Animated.timing(textAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start(cycle);
-                }
-            });
-        };
-        cycle();
-        return () => { isMounted = false; };
-    }, []);
-
-    return (
-        <View style={{
-            flexDirection: 'row', alignItems: 'center', gap: 10,
-            borderTopWidth: 1, borderBottomWidth: 1, borderColor: COLORS.border,
-            paddingVertical: 10, paddingHorizontal: SPACING.base, marginBottom: 18,
-            overflow: 'hidden',
-        }}>
-            <Animated.View style={{
-                width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.primary,
-                opacity: dotPulse,
-            }} />
-            <View style={{ height: 14, flex: 1, overflow: 'hidden' }}>
-                <Animated.Text
-                    numberOfLines={1}
-                    style={{
-                        fontFamily: FAMILY.mono, fontSize: 10, fontWeight: '600',
-                        letterSpacing: 1.5, color: COLORS.textSub, textTransform: 'uppercase',
-                        opacity: textAnim,
-                        transform: [{
-                            translateY: textAnim.interpolate({ inputRange: [0, 1], outputRange: [14, 0] })
-                        }],
-                    }}
-                >
-                    {items[index]}
-                </Animated.Text>
-            </View>
-        </View>
-    );
-}
-
-const getWeekStats = (history, lastFreezeDate, previousFreezeDate, freezeLog = [], isTodayFrozen = false) => {
+const getWeekStats = (history, freezeLog = []) => {
     const today = new Date();
     const currentDay = today.getDay(); // 0 is Sunday, 1 is Monday
     const distanceToMonday = currentDay === 0 ? 6 : currentDay - 1;
-    const todayDayNum = currentDay === 0 ? 7 : currentDay;
 
     const monday = new Date(today);
     monday.setDate(today.getDate() - distanceToMonday);
@@ -262,12 +162,9 @@ const getWeekStats = (history, lastFreezeDate, previousFreezeDate, freezeLog = [
 
     const completedDays = [];
     const freezeDays = [];
-    const completedTargets = {};
 
     // Collect all freeze date strings normalized to YYYY-MM-DD
     const allFreezeDateStrings = new Set();
-    if (lastFreezeDate) allFreezeDateStrings.add(String(lastFreezeDate).split("T")[0]);
-    if (previousFreezeDate) allFreezeDateStrings.add(String(previousFreezeDate).split("T")[0]);
     (freezeLog || []).forEach(f => {
         if (f?.date) allFreezeDateStrings.add(String(f.date).split("T")[0]);
     });
@@ -281,10 +178,6 @@ const getWeekStats = (history, lastFreezeDate, previousFreezeDate, freezeLog = [
         if (allFreezeDateStrings.has(dayKey)) {
             if (!freezeDays.includes(d)) freezeDays.push(d);
         }
-    }
-
-    if (isTodayFrozen && !freezeDays.includes(todayDayNum)) {
-        freezeDays.push(todayDayNum);
     }
 
     if (history && Array.isArray(history)) {
@@ -305,18 +198,12 @@ const getWeekStats = (history, lastFreezeDate, previousFreezeDate, freezeLog = [
                 const dayKey = `${dayDate.getFullYear()}-${String(dayDate.getMonth() + 1).padStart(2, "0")}-${String(dayDate.getDate()).padStart(2, "0")}`;
                 if (itemDateKey === dayKey) {
                     if (!completedDays.includes(d)) completedDays.push(d);
-                    if (item.target) {
-                        completedTargets[d] = item.target;
-                    } else if (item.day) {
-                        const wDay = WORKOUT_PLAN.find(x => x.day === item.day);
-                        if (wDay) completedTargets[d] = wDay.target;
-                    }
                 }
             }
         });
     }
 
-    return { completedDays, freezeDays, completedTargets };
+    return { completedDays, freezeDays: freezeDays.filter(d => !completedDays.includes(d)) };
 };
 
 const getWeeklyHistoryData = (history) => {
@@ -543,20 +430,17 @@ export default function HomeScreen({ navigation, route }) {
     const cacheSnap = getMemCacheSnapshot();
     const [streak, setStreak] = useState(() => cacheSnap.streak || 0);
     const [total, setTotal] = useState(() => cacheSnap.total || 0);
-    const [todayDay, setTodayDay] = useState(1);
+    const [todayDay, setTodayDay] = useState(() => new Date().getDay() || 7);
     const [greeting, setGreeting] = useState("COMMANDER");
-    const [isFrozen, setIsFrozen] = useState(() => cacheSnap.lastFreezeDate === new Date().toISOString().split("T")[0]);
-    const [lastFreezeDate, setLastFreezeDate] = useState(() => cacheSnap.lastFreezeDate);
-    const [previousFreezeDate, setPreviousFreezeDate] = useState(() => cacheSnap.previousFreezeDate);
-    const [freezeModal, setFreezeModal] = useState(false);
     const [freezeReasonModalVisible, setFreezeReasonModalVisible] = useState(false);
-    const [freezeLog, setFreezeLog] = useState(() => Array.isArray(cacheSnap.freezeLog) ? cacheSnap.freezeLog : []);
+    const [freezeLog, setFreezeLog] = useState(() => cacheSnap.freezeLog || []);
+    const todayKey = dayKey();
+    const isFrozen = freezeLog.some(f => f.date === todayKey);
+    const hasSchedule = freezeLog.some(f => f.date >= todayKey);
     const [streakResetModal, setStreakResetModal] = useState(false);
     const [prevStreak, setPrevStreak] = useState(0);
-    const [xp, setXP] = useState(() => cacheSnap.xp || 0);
     const [recordStreak, setRecordStreak] = useState(() => cacheSnap.recordStreak || 0);
     const [completedDays, setCompletedDays] = useState([]);
-    const [completedTargets, setCompletedTargets] = useState({});
     const [freezeDays, setFreezeDays] = useState([]);
     const [history, setHistory] = useState(() => Array.isArray(cacheSnap.history) ? cacheSnap.history : []);
     const [bodyStats, setBodyStats] = useState(() => Array.isArray(cacheSnap.bodyStats) ? cacheSnap.bodyStats : []);
@@ -565,7 +449,6 @@ export default function HomeScreen({ navigation, route }) {
     const [readinessHistory, setReadinessHistory] = useState(() => Array.isArray(cacheSnap.readinessHistory) ? cacheSnap.readinessHistory : []);
     const [todayReadiness, setTodayReadiness] = useState(null);
     const [readinessModalVisible, setReadinessModalVisible] = useState(false);
-    const [selectedDetailExercise, setSelectedDetailExercise] = useState(null);
     const [streakAnalyticsVisible, setStreakAnalyticsVisible] = useState(false);
     const [quickMenuVisible, setQuickMenuVisible] = useState(false);
     const [manualModalVisible, setManualModalVisible] = useState(false);
@@ -585,42 +468,20 @@ export default function HomeScreen({ navigation, route }) {
     const greetingAnim = useRef(new Animated.Value(0)).current;
     const heroAnim = useRef(new Animated.Value(0)).current;
     const dashboardAnim = useRef(new Animated.Value(0)).current;
-    const decisionAnim = useRef(new Animated.Value(0)).current;
-    const cardsAnim = useRef(new Animated.Value(0)).current;
 
     // Animations
-    const avatarGlow = useRef(new Animated.Value(0.3)).current;
-    const avatarScale = useRef(new Animated.Value(1)).current;
-    const dotOpacity = useRef(new Animated.Value(0.4)).current;
-    const sparkAnims = useRef([4, 6, 3, 8, 5, 9, 7].map(() => new Animated.Value(0))).current;
 
     const displayName = profile?.fullName?.split(" ")[0] || user?.displayName?.split(" ")[0] || "ATHLETE";
 
     // ── Phase 2 & 3 Centralized & Memoized Athlete Intelligence ──
-    const rollingBW = useMemo(() => {
-        return getRolling7DayAverageBodyweight(bodyStats);
-    }, [bodyStats]);
-
-    const recentImprovements = useMemo(() => {
-        return getRecentImprovements(history, prRecords, latestBodyweight, 3);
-    }, [history, prRecords, latestBodyweight]);
-
-    const weeklySummary = useMemo(() => {
-        return getWeeklyTrainingSummary(history, streak, 0, latestBodyweight);
-    }, [history, streak, latestBodyweight]);
-
     const athleteAlerts = useMemo(() => {
         return getAthleteAlerts(history, bodyStats, readinessHistory, prRecords, latestBodyweight);
     }, [history, bodyStats, readinessHistory, prRecords, latestBodyweight]);
 
     // ── Phase 4 Adaptive System Memoizations ──
-    const programPerformanceSummary = useMemo(() => {
-        return getProgramPerformanceSummary(activeProgram, history);
-    }, [activeProgram, history]);
-
     const missedWorkoutAdvisory = useMemo(() => {
-        return getMissedWorkoutAdvisory(activeProgram, history);
-    }, [activeProgram, history]);
+        return getMissedWorkoutAdvisory(activeProgram, history, null, readinessHistory, freezeLog);
+    }, [activeProgram, history, readinessHistory, freezeLog, todayKey]);
 
     const adaptiveRecommendation = useMemo(() => {
         return getWeeklyProgramRecommendation(activeProgram, history, readinessHistory, bodyStats, dismissedAlerts);
@@ -653,34 +514,11 @@ export default function HomeScreen({ navigation, route }) {
         });
     }, [history, readinessHistory, bodyStats, prRecords, activeProgram, latestBodyweight]);
 
-    const todayWorkoutTargets = useMemo(() => {
-        const programDays = activeProgram?.days || WORKOUT_PLAN;
-        const d = todayDay <= 6 ? programDays[todayDay - 1] : null;
-        if (!d || d.isRest) return null;
-        return getWorkoutDayTargets(d, history, latestBodyweight);
-    }, [todayDay, activeProgram, history, latestBodyweight]);
-
-    const isTodayFinished = useMemo(() => {
-        if (!total || !Array.isArray(history) || history.length === 0) return false;
-        const todayStr = normalizeToLocalDate().dateString;
-        return history.some(item => {
-            const itemDate = item.date || (item.completedAt ? item.completedAt.split("T")[0] : null);
-            return itemDate ? normalizeToLocalDate(itemDate).dateString === todayStr : false;
-        });
-    }, [total, history]);
-
-    const indexedSessions = useMemo(() => {
-        return getPreIndexedExerciseSessions(history, latestBodyweight);
-    }, [history, latestBodyweight]);
+    const isTodayFinished = completedDays.includes(todayDay);
 
     const todayReadinessScore = useMemo(() => {
         return todayReadiness ? getReadinessScore(todayReadiness) : null;
     }, [todayReadiness]);
-
-    const currentDateFormatted = useMemo(() => {
-        const d = new Date();
-        return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).toUpperCase();
-    }, []);
 
     // ── Phase 4 Action Handlers ──
     const handleAcceptAdaptiveRec = async (rec) => {
@@ -778,7 +616,16 @@ export default function HomeScreen({ navigation, route }) {
     };
 
     useFocusEffect(useCallback(() => {
-        loadStats(false); // Instantly load local cache on focus (0ms latency, no blocking)
+        loadStats(false);
+        let current = dayKey();
+        const refreshDay = () => {
+            if (dayKey() !== current) {
+                current = dayKey();
+                loadStats(false);
+            }
+        };
+        const timer = setInterval(refreshDay, 30000);
+        const listener = AppState.addEventListener("change", refreshDay);
         (async () => {
             const sess = await getActiveWorkoutSession();
             setActiveSession(sess);
@@ -788,6 +635,7 @@ export default function HomeScreen({ navigation, route }) {
             setStreakAnalyticsVisible(true);
             navigation.setParams({ openStreakIntelligence: false });
         }
+        return () => { clearInterval(timer); listener.remove(); };
     }, [route.params?.openStreakIntelligence]));
 
     useEffect(() => {
@@ -799,65 +647,26 @@ export default function HomeScreen({ navigation, route }) {
         if (h >= 12 && h < 17) g = "Good afternoon";
         else if (h >= 17) g = "Good evening";
         setGreeting(g);
-
-        const d = new Date().getDay();
-        setTodayDay(d === 0 ? 7 : d);
-
-        // Breathing avatar loop
-        Animated.loop(
-            Animated.sequence([
-                Animated.timing(avatarGlow, { toValue: 1, duration: 1500, useNativeDriver: true }),
-                Animated.timing(avatarGlow, { toValue: 0.3, duration: 1500, useNativeDriver: true }),
-            ])
-        ).start();
-
-        // Blinking indicator dot loop
-        Animated.loop(
-            Animated.sequence([
-                Animated.timing(dotOpacity, { toValue: 1, duration: 1000, useNativeDriver: true }),
-                Animated.timing(dotOpacity, { toValue: 0.4, duration: 1000, useNativeDriver: true }),
-            ])
-        ).start();
-
-        // Animate sparkline graph
-        const animations = sparkAnims.map((anim, i) => {
-            const targets = [4, 6, 3, 8, 5, 9, 7];
-            return Animated.timing(anim, {
-                toValue: targets[i] * 2.2,
-                duration: 650 + i * 90,
-                useNativeDriver: false,
-            });
-        });
-
-        Animated.parallel([
-            Animated.stagger(100, [
-                Animated.timing(greetingAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
-                Animated.timing(heroAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
-                Animated.timing(dashboardAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
-                Animated.timing(decisionAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
-                Animated.timing(cardsAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
-            ]),
-            ...animations
-        ]).start();
+        Animated.stagger(80, [greetingAnim, heroAnim, dashboardAnim].map(value =>
+            Animated.timing(value, { toValue: 1, duration: 320, useNativeDriver: true })
+        )).start();
     }, []);
 
     const loadStats = async (forceCloudSync = false) => {
+        setTodayDay(new Date().getDay() || 7);
         // 1. Immediate local cache load
         try {
             const [
-                cachedStreak, cachedTotal, cachedXP, cachedRecord,
-                cachedHistory, cachedFreeze, cachedPrevFreeze,
+                cachedStreak, cachedTotal, cachedRecord,
+                cachedHistory,
                 cachedStats, cachedPRs, cachedBW, cachedReadiness,
                 cachedTodayReadiness, cachedActiveProgram, cachedVersions,
                 cachedDismissed, cachedFreezeLog
             ] = await Promise.all([
                 getStreakLocal(),
                 getTotalWorkoutsLocal(),
-                getXPLocal(),
                 getRecordStreakLocal(),
                 getWorkoutHistoryLocal(),
-                getLastFreezeDate(),
-                getPreviousFreezeDate(),
                 getBodyStatsLocal(),
                 getPRRecordsLocal(),
                 getLatestUserBodyweightLocal(),
@@ -869,10 +678,8 @@ export default function HomeScreen({ navigation, route }) {
                 getStreakFreezeLogLocal(),
             ]);
 
-            const isTodayFrozenLocal = cachedFreeze === new Date().toISOString().split("T")[0];
             setStreak(cachedStreak || 0);
             setTotal(cachedTotal || 0);
-            setXP(cachedXP || 0);
             setRecordStreak(cachedRecord || 0);
             setHistory(Array.isArray(cachedHistory) ? cachedHistory : []);
             setBodyStats(Array.isArray(cachedStats) ? cachedStats : []);
@@ -880,24 +687,17 @@ export default function HomeScreen({ navigation, route }) {
             setLatestBodyweight(cachedBW);
             setReadinessHistory(Array.isArray(cachedReadiness) ? cachedReadiness : []);
             setTodayReadiness(cachedTodayReadiness);
-            setLastFreezeDate(cachedFreeze);
-            setPreviousFreezeDate(cachedPrevFreeze);
             setFreezeLog(Array.isArray(cachedFreezeLog) ? cachedFreezeLog : []);
-            setIsFrozen(isTodayFrozenLocal);
             setActiveProgram(cachedActiveProgram || createDefaultProgramVersion());
             setProgramVersions(Array.isArray(cachedVersions) && cachedVersions.length > 0 ? cachedVersions : [createDefaultProgramVersion()]);
             setDismissedAlerts(Array.isArray(cachedDismissed) ? cachedDismissed : []);
 
-            const { completedDays: localComp, freezeDays: localFrz, completedTargets: localTargets } = getWeekStats(
+            const { completedDays: localComp, freezeDays: localFrz } = getWeekStats(
                 Array.isArray(cachedHistory) ? cachedHistory : [],
-                cachedFreeze,
-                cachedPrevFreeze,
                 Array.isArray(cachedFreezeLog) ? cachedFreezeLog : [],
-                isTodayFrozenLocal
             );
             setCompletedDays(localComp || []);
             setFreezeDays(localFrz || []);
-            setCompletedTargets(localTargets || {});
 
             finishInitialLoading();
         } catch (e) {
@@ -924,19 +724,16 @@ export default function HomeScreen({ navigation, route }) {
         if (forceCloudSync) {
             try {
                 const [
-                    nextStreak, nextTotal, lastFreeze, nextXP,
-                    nextRecord, nextHistory, nextPrevFreeze,
+                    nextStreak, nextTotal,
+                    nextRecord, nextHistory,
                     nextStats, nextPRs, nextBW, nextReadiness,
                     nextTodayReadiness, nextActiveProgram, nextVersions,
                     nextDismissed, nextFreezeLog
                 ] = await Promise.all([
                     getStreak(),
                     getTotalWorkouts(),
-                    getLastFreezeDate(),
-                    getXP(),
                     getRecordStreak(),
                     getWorkoutHistory(),
-                    getPreviousFreezeDate(),
                     getBodyStats(),
                     getPRRecords(),
                     getLatestUserBodyweight(),
@@ -947,14 +744,9 @@ export default function HomeScreen({ navigation, route }) {
                     getDismissedRecommendations(),
                     getStreakFreezeLog(),
                 ]);
-                const isTodayFrozenSync = lastFreeze === new Date().toISOString().split("T")[0];
                 setStreak(nextStreak || 0);
                 setTotal(nextTotal || 0);
-                setIsFrozen(isTodayFrozenSync);
-                setLastFreezeDate(lastFreeze);
-                setPreviousFreezeDate(nextPrevFreeze);
                 setFreezeLog(Array.isArray(nextFreezeLog) ? nextFreezeLog : []);
-                setXP(nextXP || 0);
                 setRecordStreak(nextRecord || 0);
                 setHistory(Array.isArray(nextHistory) ? nextHistory : []);
                 setBodyStats(Array.isArray(nextStats) ? nextStats : []);
@@ -966,16 +758,12 @@ export default function HomeScreen({ navigation, route }) {
                 setProgramVersions(Array.isArray(nextVersions) && nextVersions.length > 0 ? nextVersions : [createDefaultProgramVersion()]);
                 setDismissedAlerts(Array.isArray(nextDismissed) ? nextDismissed : []);
 
-                const { completedDays: syncComp, freezeDays: syncFrz, completedTargets: syncTargets } = getWeekStats(
+                const { completedDays: syncComp, freezeDays: syncFrz } = getWeekStats(
                     Array.isArray(nextHistory) ? nextHistory : [],
-                    lastFreeze,
-                    nextPrevFreeze,
                     Array.isArray(nextFreezeLog) ? nextFreezeLog : [],
-                    isTodayFrozenSync
                 );
                 setCompletedDays(syncComp || []);
                 setFreezeDays(syncFrz || []);
-                setCompletedTargets(syncTargets || {});
 
                 finishInitialLoading();
             } catch (e) {
@@ -988,61 +776,7 @@ export default function HomeScreen({ navigation, route }) {
         syncAndroidWidget().catch(() => { });
     };
 
-    const handleUnfreeze = async () => {
-        const success = await withdrawStreakFreeze();
-        if (success) {
-            setIsFrozen(false);
-            setFreezeModal(false);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-            loadStats(true);
-        }
-    };
-
-    const handleFreezeToggle = async () => {
-        if (isFrozen) {
-            const success = await withdrawStreakFreeze();
-            if (success) {
-                setIsFrozen(false);
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => { });
-                loadStats(true);
-            }
-        } else {
-            setFreezeReasonModalVisible(true);
-        }
-    };
-
-    const handleConfirmFreezeReason = async ({ reason, note }) => {
-        const success = await applyStreakFreeze(reason, note);
-        if (success) {
-            setIsFrozen(true);
-            setFreezeReasonModalVisible(false);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => { });
-            loadStats(true);
-        }
-    };
-
-    const handleAvatarPressIn = () => {
-        Animated.spring(avatarScale, {
-            toValue: 0.92,
-            useNativeDriver: true,
-        }).start();
-    };
-
-    const handleAvatarPressOut = () => {
-        Animated.spring(avatarScale, {
-            toValue: 1,
-            friction: 4,
-            useNativeDriver: true,
-        }).start();
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        navigation.navigate("Profile");
-    };
-
-    const handleWeekCellPress = (day) => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        navigation.navigate("WorkoutDetail", { day });
-    };
-
+    const canResume = Array.isArray(activeSession?.day?.exercises) && activeSession.day.exercises.length > 0;
     const todayWorkout = todayDay <= 6 ? WORKOUT_PLAN[todayDay - 1] : null;
 
     return (
@@ -1086,6 +820,7 @@ export default function HomeScreen({ navigation, route }) {
                             {/* Menu Trigger Button */}
                             <TouchableOpacity
                                 style={styles.headerMenuBtn}
+                                accessibilityLabel="Menu"
                                 onPress={() => {
                                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                                     setQuickMenuVisible(true);
@@ -1110,8 +845,8 @@ export default function HomeScreen({ navigation, route }) {
                             <View style={styles.avatarContainer}>
                                 <TouchableOpacity
                                     style={styles.profileCircle}
-                                    onPressIn={handleAvatarPressIn}
-                                    onPressOut={handleAvatarPressOut}
+                                    accessibilityLabel="Profile"
+                                    onPress={() => navigation.navigate("Profile")}
                                     activeOpacity={0.85}
                                 >
                                     {profile?.photoURL ? (
@@ -1126,11 +861,11 @@ export default function HomeScreen({ navigation, route }) {
                         </View>
                     </Animated.View>
 
-                    <LiveStatusStrip total={total} streak={streak} xp={xp} />
+
                 </View>
 
                 {/* Active Workout Resume Banner */}
-                {activeSession && activeSession.day && Array.isArray(activeSession.day.exercises) && (
+                {canResume && (
                     <TouchableOpacity
                         style={styles.resumeCard}
                         activeOpacity={0.9}
@@ -1195,127 +930,110 @@ export default function HomeScreen({ navigation, route }) {
                     </View>
                 ) : (
                     <Animated.View style={{ opacity: contentFadeAnim }}>
-                        {/* ── 1. Today's Workout Hero Card (Primary Action) ── */}
-                        <Animated.View
-                            style={{
-                                opacity: heroAnim,
-                                transform: [{
-                                    translateY: heroAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] })
-                                }],
-                            }}
-                        >
-                            {todayWorkout ? (
-                                <TouchableOpacity
-                                    style={styles.heroCard}
-                                    activeOpacity={0.9}
-                                    onPress={() => navigation.navigate("WorkoutDetail", { day: todayWorkout })}
-                                >
-                                    <ImageBackground
-                                        source={todayWorkout.headerImage || require("../../assets/home_hero_bg.png")}
-                                        style={StyleSheet.absoluteFill}
-                                        resizeMode="cover"
+                        {!canResume && (
+                            <Animated.View
+                                style={{
+                                    opacity: heroAnim,
+                                    transform: [{
+                                        translateY: heroAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] })
+                                    }],
+                                }}
+                            >
+                                {todayWorkout ? (
+                                    <TouchableOpacity
+                                        style={styles.heroCard}
+                                        activeOpacity={0.9}
+                                        onPress={() => {
+                                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                                            navigation.navigate("WorkoutDetail", { day: todayWorkout });
+                                        }}
                                     >
-                                        <LinearGradient
-                                            colors={["rgba(0,0,0,0.3)", "rgba(10,10,11,0.85)", "rgba(10,10,11,0.98)"]}
+                                        <ImageBackground
+                                            source={todayWorkout.headerImage || require("../../assets/home_hero_bg.png")}
                                             style={StyleSheet.absoluteFill}
-                                        />
-
-                                        {/* Large Faded Day Number in Background */}
-                                        <Text
-                                            style={styles.heroBgNumber}
-                                            numberOfLines={1}
-                                            adjustsFontSizeToFit={false}
-                                            pointerEvents="none"
+                                            resizeMode="cover"
                                         >
-                                            {todayWorkout.day < 10 ? `0${todayWorkout.day}` : todayWorkout.day}
-                                        </Text>
+                                            <LinearGradient
+                                                colors={["rgba(0,0,0,0.3)", "rgba(10,10,11,0.85)", "rgba(10,10,11,0.98)"]}
+                                                style={StyleSheet.absoluteFill}
+                                            />
 
-                                        {(() => {
-                                            const todayStr = new Date().toISOString().split("T")[0];
-                                            const isTodayFinished = total > 0 && history.some(item => {
-                                                const itemDate = item.date || (item.completedAt ? item.completedAt.split("T")[0] : null);
-                                                return itemDate === todayStr;
-                                            });
+                                            {(() => {
+                                                const onBreak = isFrozen && !isTodayFinished;
+                                                const heroBadgeWidth = 136;
+                                                const heroBadgeTopRight = heroBadgeWidth - 12;
+                                                const heroCtaWidth = 128;
 
-                                            const heroBadgeWidth = total === 0 ? 156 : (isTodayFinished ? 168 : 136);
-                                            const heroBadgeTopRight = total === 0 ? 144 : (isTodayFinished ? 156 : 124);
-                                            const heroCtaWidth = total === 0 ? 180 : (isTodayFinished ? 120 : 128);
+                                                return (
+                                                    <View style={styles.heroContent}>
+                                                        <View>
+                                                            <View style={[styles.heroBadge, { width: heroBadgeWidth }]}>
+                                                                <Svg
+                                                                    width={heroBadgeWidth}
+                                                                    height={26}
+                                                                    viewBox={`0 0 ${heroBadgeWidth} 26`}
+                                                                    style={StyleSheet.absoluteFillObject}
+                                                                >
+                                                                    <Defs>
+                                                                        <SvgGradient id="heroBadgeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                                                                            <Stop offset="0%" stopColor="#280A0A" stopOpacity="0.95" />
+                                                                            <Stop offset="100%" stopColor="#3C1A0C" stopOpacity="0.95" />
+                                                                        </SvgGradient>
+                                                                    </Defs>
+                                                                    <Polygon points={`0,0 ${heroBadgeTopRight},0 ${heroBadgeWidth},26 0,26`} fill="url(#heroBadgeGrad)" stroke={isTodayFinished ? "rgba(48, 209, 88, 0.45)" : "rgba(255, 100, 40, 0.4)"} strokeWidth={1} />
+                                                                </Svg>
+                                                                <View style={styles.heroBadgeContent}>
+                                                                    <View style={[styles.heroBadgeDot, onBreak && { backgroundColor: "#98D5FF" }, isTodayFinished && { backgroundColor: "#30D158" }]} />
+                                                                    <Text style={styles.heroBadgeText}>
+                                                                        {onBreak ? "PROTECTED" : isTodayFinished ? "COMPLETED" : `TODAY · DAY 0${todayWorkout.day}`}
+                                                                    </Text>
+                                                                </View>
+                                                            </View>
+                                                            <Text style={styles.heroTitle} numberOfLines={1} adjustsFontSizeToFit>
+                                                                {todayWorkout.target.toUpperCase()}
+                                                            </Text>
+                                                            {(onBreak || isTodayFinished) && <Text style={styles.heroSub} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                                                                {onBreak ? freezeSummary(freezeLog) + " · Training optional"
+                                                                    : "Saved to history"}
+                                                            </Text>}
+                                                        </View>
 
-                                            return (
-                                                <View style={styles.heroContent}>
-                                                    <View>
-                                                        <View style={[styles.heroBadge, { width: heroBadgeWidth }]}>
-                                                            <Svg
-                                                                width={heroBadgeWidth}
-                                                                height={26}
-                                                                viewBox={`0 0 ${heroBadgeWidth} 26`}
-                                                                style={StyleSheet.absoluteFillObject}
-                                                            >
-                                                                <Defs>
-                                                                    <SvgGradient id="heroBadgeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                                                                        <Stop offset="0%" stopColor="#280A0A" stopOpacity="0.95" />
-                                                                        <Stop offset="100%" stopColor="#3C1A0C" stopOpacity="0.95" />
-                                                                    </SvgGradient>
-                                                                </Defs>
-                                                                <Polygon points={`0,0 ${heroBadgeTopRight},0 ${heroBadgeWidth},26 0,26`} fill="url(#heroBadgeGrad)" stroke={isTodayFinished ? "rgba(48, 209, 88, 0.45)" : "rgba(255, 100, 40, 0.4)"} strokeWidth={1} />
-                                                            </Svg>
-                                                            <View style={styles.heroBadgeContent}>
-                                                                <View style={[styles.heroBadgeDot, isTodayFinished && { backgroundColor: "#30D158" }]} />
-                                                                <Text style={styles.heroBadgeText}>
-                                                                    {total === 0 ? "START HERE · DAY 01" : (isTodayFinished ? `HIT TODAY · DAY 0${todayWorkout.day}` : `TODAY · DAY 0${todayWorkout.day}`)}
+                                                        <View style={styles.heroMetaRow}>
+                                                            <View style={{ flexDirection: "row", gap: 20 }}>
+                                                                <View style={styles.heroMeta}>
+                                                                    <Text style={styles.heroMetaLabel}>VOLUME</Text>
+                                                                    <Text style={styles.heroMetaValue}>{todayWorkout.exercises.length} EX</Text>
+                                                                </View>
+                                                                <View style={styles.heroMeta}>
+                                                                    <Text style={styles.heroMetaLabel}>DURATION</Text>
+                                                                    <Text style={styles.heroMetaValue}>{totalTime(todayWorkout)} MIN</Text>
+                                                                </View>
+                                                            </View>
+
+                                                            <View style={[styles.heroCta, { width: heroCtaWidth }]}>
+                                                                <Svg
+                                                                    width={heroCtaWidth}
+                                                                    height={42}
+                                                                    viewBox={`0 0 ${heroCtaWidth} 42`}
+                                                                    style={StyleSheet.absoluteFillObject}
+                                                                >
+                                                                    <Polygon points={`10,0 ${heroCtaWidth},0 ${heroCtaWidth},42 0,42`} fill={isTodayFinished ? "#FF9500" : COLORS.primary} />
+                                                                </Svg>
+                                                                <Text style={styles.heroCtaText}>
+                                                                    {onBreak ? "View workout ›" : isTodayFinished ? "Train again ›" : "Start session ›"}
                                                                 </Text>
                                                             </View>
                                                         </View>
-                                                        <Text style={styles.heroTitle} numberOfLines={1} adjustsFontSizeToFit>
-                                                            {total === 0 ? "READY WHEN YOU ARE" : (todayWorkout.dayName ? todayWorkout.dayName.toUpperCase() : (todayWorkout.target.toUpperCase().includes("DAY") ? todayWorkout.target.toUpperCase() : `${todayWorkout.target.toUpperCase()} (HEAVY)`))}
-                                                        </Text>
-                                                        <Text style={styles.heroSub}>
-                                                            {total === 0 ? `Your 6-day split begins with ${todayWorkout.target.toLowerCase()}` : (isTodayFinished ? "Session completed today · Ready to hit again" : "6-day split · pull & push combined")}
-                                                        </Text>
                                                     </View>
-
-                                                    <View style={styles.heroMetaRow}>
-                                                        <View style={{ flexDirection: "row", gap: 20 }}>
-                                                            <View style={styles.heroMeta}>
-                                                                <Text style={styles.heroMetaLabel}>VOLUME</Text>
-                                                                <Text style={styles.heroMetaValue}>{todayWorkout.exercises.length} EX</Text>
-                                                            </View>
-                                                            <View style={styles.heroMeta}>
-                                                                <Text style={styles.heroMetaLabel}>DURATION</Text>
-                                                                <Text style={styles.heroMetaValue}>{totalTime(todayWorkout)} MIN</Text>
-                                                            </View>
-                                                        </View>
-
-                                                        <TouchableOpacity
-                                                            style={[styles.heroCta, { width: heroCtaWidth }]}
-                                                            activeOpacity={0.85}
-                                                            onPress={() => {
-                                                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                                                                navigation.navigate("WorkoutDetail", { day: todayWorkout });
-                                                            }}
-                                                        >
-                                                            <Svg
-                                                                width={heroCtaWidth}
-                                                                height={42}
-                                                                viewBox={`0 0 ${heroCtaWidth} 42`}
-                                                                style={StyleSheet.absoluteFillObject}
-                                                            >
-                                                                <Polygon points={`10,0 ${heroCtaWidth},0 ${heroCtaWidth},42 0,42`} fill={isTodayFinished ? "#FF9500" : COLORS.primary} />
-                                                            </Svg>
-                                                            <Text style={styles.heroCtaText}>
-                                                                {total === 0 ? "Start your first session ›" : (isTodayFinished ? "Hit again ›" : "Start session ›")}
-                                                            </Text>
-                                                        </TouchableOpacity>
-                                                    </View>
-                                                </View>
-                                            );
-                                        })()}
-                                    </ImageBackground>
-                                </TouchableOpacity>
-                            ) : (
-                                <RestDayCard navigation={navigation} />
-                            )}
-                        </Animated.View>
+                                                );
+                                            })()}
+                                        </ImageBackground>
+                                    </TouchableOpacity>
+                                ) : (
+                                    <RestDayCard navigation={navigation} />
+                                )}
+                            </Animated.View>
+                        )}
 
                         {/* ── Unified Dashboard Card (Rank Progress Ring, Streak, Sessions, Rank) ── */}
                         {(() => {
@@ -1414,18 +1132,18 @@ export default function HomeScreen({ navigation, route }) {
                                             <Text
                                                 style={[
                                                     styles.dashboardStatValue,
-                                                    { color: streak > 0 ? "#FF9500" : COLORS.textSub }
+                                                    { color: isFrozen ? "#98D5FF" : streak > 0 ? "#FF9500" : COLORS.textSub }
                                                 ]}
                                                 numberOfLines={1}
                                             >
-                                                {streak}D
+                                                {isFrozen && <Ionicons name="snow" size={13} />} {streak}D
                                             </Text>
                                         </TouchableOpacity>
 
                                         <View style={styles.dashboardStatDivider} />
 
                                         {/* Sessions Cell */}
-                                        <View style={styles.dashboardStatCellSessions}>
+                                        <TouchableOpacity style={styles.dashboardStatCellSessions} accessibilityRole="button" onPress={() => navigation.navigate("History")}>
                                             <Text style={styles.dashboardStatLabel}>SESSIONS</Text>
                                             <Text
                                                 style={[styles.dashboardStatValue, { color: "#FFFFFF" }]}
@@ -1433,7 +1151,7 @@ export default function HomeScreen({ navigation, route }) {
                                             >
                                                 {total}
                                             </Text>
-                                        </View>
+                                        </TouchableOpacity>
 
                                         <View style={styles.dashboardStatDivider} />
 
@@ -1466,239 +1184,14 @@ export default function HomeScreen({ navigation, route }) {
                             );
                         })()}
 
-                        {/* ── 2. Phase 6 Athlete Command Center Hero Decision Card ── */}
-                        {dailyAthleteCommand && (
-                            <Animated.View
-                                style={{
-                                    opacity: decisionAnim,
-                                    transform: [{
-                                        translateY: decisionAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] })
-                                    }],
-                                }}
-                            >
-                                <DailyDecisionCard
-                                    command={dailyAthleteCommand}
-                                    isCompletedToday={isTodayFinished}
-                                    indexedSessions={indexedSessions}
-                                    todayWorkout={todayWorkout}
-                                    headerImage={todayWorkout?.headerImage}
-                                    onStartWorkout={() => {
-                                        if (activeSession && activeSession.day) {
-                                            navigation.navigate("ActiveWorkout", { day: activeSession.day, resume: true });
-                                        } else if (todayWorkout) {
-                                            navigation.navigate("WorkoutDetail", { day: todayWorkout });
-                                        } else {
-                                            navigation.navigate("RestDay");
-                                        }
-                                    }}
-                                    onOpenWhy={() => setWhyModalVisible(true)}
-                                    onOpenReadiness={() => setReadinessModalVisible(true)}
-                                    activeSession={activeSession}
-                                />
-                            </Animated.View>
-                        )}
-
-                        {/* ── 3. Quick Actions Grid (Instant Navigation Hub) ── */}
-                        <Animated.View
-                            style={[
-                                styles.quickActionsContainer,
-                                {
-                                    opacity: cardsAnim,
-                                    transform: [{
-                                        translateY: cardsAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] })
-                                    }],
-                                }
-                            ]}
-                        >
-                            <View style={styles.quickActionRow}>
-                                <TouchableOpacity
-                                    style={styles.quickActionCard}
-                                    activeOpacity={0.8}
-                                    onPress={() => {
-                                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                        if (todayWorkout) {
-                                            navigation.navigate("WorkoutDetail", { day: todayWorkout });
-                                        } else {
-                                            navigation.navigate("RestDay");
-                                        }
-                                    }}
-                                >
-                                    <View style={[styles.quickActionIconBox, { backgroundColor: "rgba(227, 30, 36, 0.12)" }]}>
-                                        <Ionicons name="barbell" size={15} color={COLORS.primary} />
-                                    </View>
-                                    <View style={{ flex: 1 }}>
-                                        <Text style={styles.quickActionTitle}>Today's Split</Text>
-                                        <Text style={styles.quickActionSub}>Start session</Text>
-                                    </View>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity
-                                    style={styles.quickActionCard}
-                                    activeOpacity={0.8}
-                                    onPress={() => {
-                                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                        navigation.navigate("Progress", { initialTab: 0 });
-                                    }}
-                                >
-                                    <View style={[styles.quickActionIconBox, { backgroundColor: "rgba(56, 189, 248, 0.12)" }]}>
-                                        <Ionicons name="trending-up" size={15} color="#38BDF8" />
-                                    </View>
-                                    <View style={{ flex: 1 }}>
-                                        <Text style={styles.quickActionTitle}>Progress</Text>
-                                        <Text style={styles.quickActionSub}>Curves & 1RM</Text>
-                                    </View>
-                                </TouchableOpacity>
-                            </View>
-
-                            <View style={styles.quickActionRow}>
-                                <TouchableOpacity
-                                    style={styles.quickActionCard}
-                                    activeOpacity={0.8}
-                                    onPress={() => {
-                                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                        navigation.navigate("History");
-                                    }}
-                                >
-                                    <View style={[styles.quickActionIconBox, { backgroundColor: "rgba(255, 149, 0, 0.12)" }]}>
-                                        <Ionicons name="time" size={15} color="#FF9500" />
-                                    </View>
-                                    <View style={{ flex: 1 }}>
-                                        <Text style={styles.quickActionTitle}>History</Text>
-                                        <Text style={styles.quickActionSub}>Logs & export</Text>
-                                    </View>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity
-                                    style={styles.quickActionCard}
-                                    activeOpacity={0.8}
-                                    onPress={() => {
-                                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                        navigation.navigate("Progress", { initialTab: 2 });
-                                    }}
-                                >
-                                    <View style={[styles.quickActionIconBox, { backgroundColor: "rgba(48, 209, 88, 0.12)" }]}>
-                                        <Ionicons name="body" size={15} color="#30D158" />
-                                    </View>
-                                    <View style={{ flex: 1 }}>
-                                        <Text style={styles.quickActionTitle}>Physique</Text>
-                                        <Text style={styles.quickActionSub}>Log metrics</Text>
-                                    </View>
-                                </TouchableOpacity>
-                            </View>
-                        </Animated.View>
-
-                        {/* ── 4. Consistency Grid (Weekly Overview) ── */}
-                        <Animated.View
-                            style={{
-                                marginTop: 12,
-                                opacity: cardsAnim,
-                                transform: [{
-                                    translateY: cardsAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] })
-                                }],
-                            }}
-                        >
-                            <TouchableOpacity
-                                style={styles.consistencyCard}
-                                activeOpacity={0.88}
-                                onPress={() => {
-                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                                    setStreakAnalyticsVisible(true);
-                                }}
-                            >
-                                <LinearGradient
-                                    colors={GRADIENTS.subtleCard}
-                                    start={{ x: 0, y: 0 }}
-                                    end={{ x: 1, y: 1 }}
-                                    style={StyleSheet.absoluteFillObject}
-                                    pointerEvents="none"
-                                />
-                                <View style={styles.consistencyHeader}>
-                                    <View>
-                                        <Text style={styles.consistencyTitle}>WEEKLY OVERVIEW</Text>
-                                        <Text style={styles.consistencySubtitle}>{weeklySummary.totalWorkingSets} working sets · {Math.round(weeklySummary.totalDurationSec / 60)}m training</Text>
-                                    </View>
-                                    <View style={styles.consistencyBadge}>
-                                        <Text style={styles.consistencyBadgeText}>
-                                            <Text style={{ fontFamily: FAMILY.monoBold, color: completedDays.length === 0 && freezeDays.length === 0 ? COLORS.textMuted : COLORS.text }}>
-                                                {completedDays.length}
-                                            </Text>/6 SESSIONS
-                                            {freezeDays.length > 0 ? (
-                                                <Text style={{ color: "#60A5FA", fontFamily: FAMILY.monoBold }}> · {freezeDays.length} ❄️</Text>
-                                            ) : null}
-                                        </Text>
-                                    </View>
-                                </View>
-
-                                <View style={styles.consistencyGridContainer}>
-                                    {DAY_LABELS.map((label, index) => {
-                                        const dayNum = index + 1;
-                                        const isCompleted = completedDays.includes(dayNum);
-                                        const isDayFrozen = freezeDays.includes(dayNum) || (isFrozen && todayDay === dayNum);
-                                        const isToday = todayDay === dayNum;
-                                        const isSunday = dayNum === 7;
-                                        const dayTarget = isSunday ? "Active Recovery" : (completedTargets[dayNum] || (WORKOUT_PLAN.find(d => d.day === dayNum)?.target));
-                                        const muscleColor = isSunday ? "#30D158" : getMuscleColor(dayTarget);
-
-                                        return (
-                                            <View key={label} style={styles.gridCellWrapper}>
-                                                <Text style={[
-                                                    styles.gridCellDayLabel,
-                                                    isToday && { color: isDayFrozen ? "#60A5FA" : muscleColor, fontFamily: FAMILY.bold },
-                                                    isCompleted && { color: COLORS.text, fontFamily: FAMILY.bold },
-                                                    isDayFrozen && !isCompleted && { color: "#60A5FA", fontFamily: FAMILY.bold },
-                                                ]}>
-                                                    {label[0]}
-                                                </Text>
-                                                <View
-                                                    style={[
-                                                        styles.gridCircle,
-                                                        isCompleted && {
-                                                            backgroundColor: muscleColor,
-                                                            borderColor: "rgba(255, 255, 255, 0.25)",
-                                                        },
-                                                        isDayFrozen && !isCompleted && {
-                                                            borderColor: "#30B0C7",
-                                                            backgroundColor: "rgba(48, 176, 199, 0.22)",
-                                                            borderWidth: 1.5,
-                                                        },
-                                                        isToday && !isCompleted && !isDayFrozen && {
-                                                            borderColor: isSunday ? "rgba(48, 209, 88, 0.6)" : muscleColor,
-                                                            borderWidth: 2,
-                                                            backgroundColor: isSunday ? "rgba(48, 209, 88, 0.12)" : `${muscleColor}1F`,
-                                                        },
-                                                        !isCompleted && !isDayFrozen && !isToday && styles.gridCircleInactive,
-                                                    ]}
-                                                >
-                                                    {isCompleted ? (
-                                                        <Ionicons name="flash" size={13} color="#FFFFFF" />
-                                                    ) : isDayFrozen ? (
-                                                        <Ionicons name="snow" size={12} color="#60A5FA" />
-                                                    ) : isToday ? (
-                                                        isSunday ? (
-                                                            <Ionicons name="moon" size={12} color="#30D158" />
-                                                        ) : (
-                                                            <View style={[styles.gridCircleTodayDot, { backgroundColor: muscleColor }]} />
-                                                        )
-                                                    ) : isSunday ? (
-                                                        <Ionicons name="moon-outline" size={11} color="rgba(255, 255, 255, 0.15)" />
-                                                    ) : null}
-                                                </View>
-                                            </View>
-                                        );
-                                    })}
-                                </View>
-                            </TouchableOpacity>
-                        </Animated.View>
-
-                        {/* ── 5. Moments & Milestones ── */}
-                        <View style={styles.sectionHeader}>
-                            <Text style={styles.sectionLabel}>MOMENTS & MILESTONES</Text>
-                        </View>
-                        <MomentsGallery streak={streak} total={total} profile={profile} />
-
-                        {/* ── 6. Workout Library ── */}
+                        {/* ── 2. Workout Library ── */}
                         <View style={styles.sectionHeader}>
                             <Text style={styles.sectionLabel}>WORKOUT LIBRARY</Text>
+                            <TouchableOpacity style={styles.createLink} hitSlop={10} accessibilityRole="button"
+                                onPress={() => navigation.navigate("CustomWorkout")}>
+                                <Ionicons name="add" size={16} color="#FF7378" />
+                                <Text style={styles.createLabel}>Custom</Text>
+                            </TouchableOpacity>
                         </View>
 
                         <ScrollView
@@ -1711,7 +1204,8 @@ export default function HomeScreen({ navigation, route }) {
                                 return (
                                     <TouchableOpacity
                                         key={day.day}
-                                        style={styles.libraryCard}
+                                        style={[styles.libraryCard, day.day === todayDay && { borderColor: color }]}
+                                        accessibilityRole="button" accessibilityLabel={day.dayName + ", " + day.target}
                                         onPress={() => {
                                             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                                             if (day.isRest || day.day === 7) {
@@ -1722,248 +1216,126 @@ export default function HomeScreen({ navigation, route }) {
                                         }}
                                         activeOpacity={0.75}
                                     >
-                                        <LinearGradient
-                                            colors={[`${color}18`, "transparent"]}
-                                            start={{ x: 0, y: 0.5 }}
-                                            end={{ x: 0.85, y: 0.5 }}
-                                            style={StyleSheet.absoluteFillObject}
-                                            pointerEvents="none"
-                                        />
-                                        <View style={[styles.libraryCardSpine, { backgroundColor: color }]} />
-                                        <View>
+                                        {day.headerImage ? (
+                                            <Image source={day.headerImage} style={styles.libraryImage} resizeMode="cover" />
+                                        ) : (
+                                            <Ionicons name="moon-outline" color="#4BE09B60" size={78}
+                                                style={{ position: "absolute", right: 1, top: 6 }} />
+                                        )}
+                                        <LinearGradient colors={["#080A0E40", "#090A0ED9", "#090A0E"]}
+                                            locations={[0, 0.65, 1]} style={StyleSheet.absoluteFill} />
+                                        <View style={styles.libraryTop}>
                                             <Text style={styles.libraryDayText}>{getLibraryDayCode(day)}</Text>
+                                            {completedDays.includes(day.day) ? <Ionicons name="checkmark-circle" color="#55E5A2" size={17} />
+                                                : freezeDays.includes(day.day) ? <Ionicons name="snow" color="#98D5FF" size={17} />
+                                                : day.day === todayDay ? <Text style={styles.libraryToday}>TODAY</Text>
+                                                : <Ionicons name="arrow-forward" size={16} color="#FFFFFFCC" />}
+                                        </View>
+                                        <View>
                                             <Text style={styles.libraryTitleText}>{getLibraryTitle(day)}</Text>
+                                            <View style={styles.libraryMeta}>
+                                                <View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: color }} />
+                                                <Text style={styles.libraryCount}>{day.isRest ? "RECOVERY" : day.exercises.length + " EXERCISES"}</Text>
+                                            </View>
                                         </View>
                                     </TouchableOpacity>
                                 );
                             })}
                         </ScrollView>
 
-                        <TouchableOpacity
-                            style={[styles.customCard, { marginTop: 10 }]}
-                            onPress={() => {
-                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                navigation.navigate("ProtocolIntel");
-                            }}
-                            activeOpacity={0.8}
-                        >
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.customTitle}>Program Guide</Text>
-                                <Text style={styles.customSub}>The Science · Principles · 12-Week System</Text>
-                            </View>
-                            <View style={styles.customIconWrap}>
-                                <Ionicons name="book-outline" size={18} color={COLORS.text} />
-                            </View>
-                        </TouchableOpacity>
+                        <View style={styles.shortcuts}>
+                            {[
+                                ["Progress", "stats-chart-outline", "Progress", 0],
+                                ["Recovery", "body-outline", "Progress", 3],
+                                ["AI Coach", "chatbubble-ellipses-outline", "AICoach"],
+                            ].map(([label, icon, screen, initialTab]) => (
+                                <TouchableOpacity key={label} accessibilityRole="button" style={styles.shortcut}
+                                    onPress={() => navigation.navigate(screen, initialTab == null ? undefined : { initialTab })}>
+                                    <Ionicons name={icon} size={19} color="#D8DAE2" />
+                                    <Text style={styles.shortcutLabel}>{label}</Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
 
-                        <TouchableOpacity
-                            style={[styles.customCard, { marginTop: 10 }]}
-                            onPress={() => navigation.navigate("CustomWorkout")}
-                            activeOpacity={0.8}
-                        >
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.customTitle}>Craft Session</Text>
-                                <Text style={styles.customSub}>Design and log your bespoke workout</Text>
-                            </View>
-                            <View style={styles.customIconWrap}>
-                                <Ionicons name="flash-outline" size={18} color={COLORS.text} />
-                            </View>
-                        </TouchableOpacity>
-
-                        {/* ── 7. Athlete Intelligence (Recently Added Cards at Bottom) ── */}
-                        {((activeProgram && programPerformanceSummary) ||
-                          (adaptiveRecommendation && adaptiveRecommendation.status !== "CURRENT_PROGRAM") ||
-                          missedWorkoutAdvisory?.hasMissedWorkout ||
-                          athleteAlerts.length > 0 ||
-                          weeklyAthleteRecap) && (
-                            <>
-                                <View style={styles.sectionHeader}>
-                                    <Text style={styles.sectionLabel}>ATHLETE INTELLIGENCE</Text>
+                        <Disclosure title="Training review" icon="pulse-outline"
+                            summary={todayReadinessScore != null ? `Readiness ${todayReadinessScore.score}/100 · Weekly insights` : "Daily check-in and weekly insights"}>
+                            <View style={styles.reviewBody}>
+                                <View style={styles.reviewActions}>
+                                    <TouchableOpacity style={styles.reviewButton} onPress={() => setReadinessModalVisible(true)}>
+                                        <Text style={styles.shortcutLabel}>{todayReadiness ? "Edit check-in" : "Check in"}</Text>
+                                    </TouchableOpacity>
+                                    {dailyAthleteCommand && (
+                                        <TouchableOpacity style={styles.reviewButton} onPress={() => setWhyModalVisible(true)}>
+                                            <Text style={styles.shortcutLabel}>Today’s guidance</Text>
+                                        </TouchableOpacity>
+                                    )}
                                 </View>
-
-                                {/* Active Program Status */}
-                                {activeProgram && programPerformanceSummary && (
-                                    <Animated.View
-                                        style={{
-                                            marginBottom: 12,
-                                            opacity: cardsAnim,
-                                            transform: [{
-                                                translateY: cardsAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] })
-                                            }],
+                                {adaptiveRecommendation && adaptiveRecommendation.status !== "CURRENT_PROGRAM" && (
+                                    <AdaptiveRecommendationCard
+                                        recommendation={adaptiveRecommendation}
+                                        onAccept={handleAcceptAdaptiveRec}
+                                        onDismiss={handleDismissAdaptiveRec}
+                                        onReview={(rec) => {
+                                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                            if (rec?.status === "REVIEW_PROGRAM" || !rec?.exerciseName) {
+                                                navigation.navigate("Progress", { initialTab: 1 });
+                                            } else {
+                                                navigation.navigate("Progress", { initialTab: 0, selectedExercise: rec.exerciseName });
+                                            }
                                         }}
-                                    >
-                                        <ProgramStatusCard
-                                            summary={programPerformanceSummary}
-                                            activeProgram={activeProgram}
-                                            onPressVersion={() => navigation.navigate("Progress", { initialTab: 0 })}
-                                            onPressReview={() => navigation.navigate("Progress", { initialTab: 0 })}
-                                        />
-                                    </Animated.View>
+                                    />
                                 )}
 
-                                {/* Attention & Advisories */}
-                                {((adaptiveRecommendation && adaptiveRecommendation.status !== "CURRENT_PROGRAM") ||
-                                  missedWorkoutAdvisory?.hasMissedWorkout ||
-                                  athleteAlerts.length > 0) && (
-                                    <Animated.View
-                                        style={{
-                                            marginBottom: 12,
-                                            gap: 12,
-                                            opacity: cardsAnim,
-                                            transform: [{
-                                                translateY: cardsAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] })
-                                            }],
+                                {missedWorkoutAdvisory?.hasMissedWorkout && (
+                                    <TouchableOpacity
+                                        style={styles.missedAdvisoryBanner}
+                                        onPress={() => {
+                                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                            setMissedWorkoutModalVisible(true);
                                         }}
+                                        activeOpacity={0.8}
                                     >
-                                        {adaptiveRecommendation && adaptiveRecommendation.status !== "CURRENT_PROGRAM" && (
-                                            <AdaptiveRecommendationCard
-                                                recommendation={adaptiveRecommendation}
-                                                onAccept={handleAcceptAdaptiveRec}
-                                                onDismiss={handleDismissAdaptiveRec}
-                                                onReview={(rec) => {
-                                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                                    if (rec?.status === "REVIEW_PROGRAM" || !rec?.exerciseName) {
-                                                        navigation.navigate("Progress", { initialTab: 1 });
-                                                    } else {
-                                                        navigation.navigate("Progress", { initialTab: 0, selectedExercise: rec.exerciseName });
-                                                    }
-                                                }}
-                                            />
-                                        )}
-
-                                        {missedWorkoutAdvisory?.hasMissedWorkout && (
-                                            <TouchableOpacity
-                                                style={styles.missedAdvisoryBanner}
-                                                onPress={() => {
-                                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                                    setMissedWorkoutModalVisible(true);
-                                                }}
-                                                activeOpacity={0.8}
-                                            >
-                                                <View style={styles.missedIconBox}>
-                                                    <Ionicons name="calendar-outline" size={14} color="#FF9F0A" />
-                                                </View>
-                                                <View style={{ flex: 1 }}>
-                                                    <Text style={styles.missedBannerTitle}>MISSED SESSION DETECTED</Text>
-                                                    <Text style={styles.missedBannerSub}>
-                                                        Day 0{missedWorkoutAdvisory.missedDay} ({missedWorkoutAdvisory.missedTarget}) • Tap for recovery options
-                                                    </Text>
-                                                </View>
-                                                <Ionicons name="chevron-forward" size={14} color="rgba(255, 255, 255, 0.4)" />
-                                            </TouchableOpacity>
-                                        )}
-
-                                        {athleteAlerts.map((alert, idx) => (
-                                            <AthleteAlertCard
-                                                key={alert.id || idx}
-                                                alert={alert}
-                                                onPress={() => {
-                                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                                    if (alert.type === "progression") {
-                                                        navigation.navigate("Progress", { initialTab: 0, selectedExercise: alert.exerciseName });
-                                                    } else if (alert.type === "warning" || alert.id?.includes("stall") || alert.id?.includes("plateau")) {
-                                                        navigation.navigate("Progress", { initialTab: 1, selectedExercise: alert.exerciseName });
-                                                    } else if (alert.id === "deload_review") {
-                                                        setReadinessModalVisible(true);
-                                                    } else {
-                                                        navigation.navigate("Progress", { initialTab: 0 });
-                                                    }
-                                                }}
-                                            />
-                                        ))}
-                                    </Animated.View>
+                                        <View style={styles.missedIconBox}>
+                                            <Ionicons name="calendar-outline" size={14} color="#FF9F0A" />
+                                        </View>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.missedBannerTitle}>MISSED SESSION DETECTED</Text>
+                                            <Text style={styles.missedBannerSub}>
+                                                Day 0{missedWorkoutAdvisory.missedDay} ({missedWorkoutAdvisory.missedTarget}) • Tap for recovery options
+                                            </Text>
+                                        </View>
+                                        <Ionicons name="chevron-forward" size={14} color="rgba(255, 255, 255, 0.4)" />
+                                    </TouchableOpacity>
                                 )}
 
-                                {/* Week in Review */}
+                                {athleteAlerts.map((alert, idx) => (
+                                    <AthleteAlertCard
+                                        key={alert.id || idx}
+                                        alert={alert}
+                                        onPress={() => {
+                                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                            if (alert.type === "progression") {
+                                                navigation.navigate("Progress", { initialTab: 0, selectedExercise: alert.exerciseName });
+                                            } else if (alert.type === "warning" || alert.id?.includes("stall") || alert.id?.includes("plateau")) {
+                                                navigation.navigate("Progress", { initialTab: 1, selectedExercise: alert.exerciseName });
+                                            } else if (alert.id === "deload_review") {
+                                                setReadinessModalVisible(true);
+                                            } else {
+                                                navigation.navigate("Progress", { initialTab: 0 });
+                                            }
+                                        }}
+                                    />
+                                ))}
                                 {weeklyAthleteRecap && (
-                                    <Animated.View
-                                        style={{
-                                            marginBottom: 12,
-                                            opacity: cardsAnim,
-                                            transform: [{
-                                                translateY: cardsAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] })
-                                            }],
-                                        }}
-                                    >
-                                        <WeeklyRecapCard
-                                            recap={weeklyAthleteRecap}
-                                            onPressDetails={() => navigation.navigate("Progress", { initialTab: 0 })}
-                                        />
-                                    </Animated.View>
+                                    <WeeklyRecapCard recap={weeklyAthleteRecap}
+                                        onPressDetails={() => navigation.navigate("Progress", { initialTab: 0 })} />
                                 )}
-                            </>
-                        )}
+                            </View>
+                        </Disclosure>
                     </Animated.View>
                 )}
-
-                <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-                    <View style={styles.footerDivider} />
-                    <Text style={styles.footerVersion}>CONQUER ONE · {APP_VERSION}</Text>
-                    <Text style={styles.footerAuthor}>BUILT FOR PERFORMANCE BY <Text style={{ color: COLORS.primary, fontFamily: FAMILY.bold }}>VIVASWAN SHETTY</Text></Text>
-                </View>
+                <View style={{ height: Math.max(insets.bottom, 16) + 12 }} />
             </ScrollView>
-
-            <Modal
-                visible={freezeModal}
-                transparent
-                animationType="fade"
-                onRequestClose={() => setFreezeModal(false)}
-            >
-                <View style={styles.freezeOverlay}>
-                    <TouchableOpacity style={StyleSheet.absoluteFill} onPress={() => setFreezeModal(false)} activeOpacity={1} />
-                    <View style={styles.freezeModalContent}>
-                        {/* macOS Liquid Glass Gradient */}
-                        <LinearGradient
-                            colors={['rgba(24, 46, 92, 0.90)', 'rgba(10, 18, 36, 0.96)', 'rgba(5, 8, 18, 0.99)']}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 0.2, y: 1 }}
-                            style={StyleSheet.absoluteFill}
-                        />
-                        {/* Top Gloss Specular Highlight */}
-                        <LinearGradient
-                            colors={['rgba(255, 255, 255, 0.20)', 'rgba(255, 255, 255, 0.03)', 'transparent']}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 0, y: 1 }}
-                            style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 110 }}
-                            pointerEvents="none"
-                        />
-                        <View style={styles.iceEffect} />
-
-                        <View style={styles.freezeModalHeader}>
-                            <View style={styles.snowCircle}>
-                                <Ionicons name="snow" size={38} color="#60A5FA" />
-                            </View>
-                            <Text style={styles.freezeStatus}>STREAK FROZEN</Text>
-                            <Text style={styles.freezeTitle}>RECOVERY MODE ACTIVE</Text>
-                        </View>
-
-                        <Text style={styles.freezeDesc}>
-                            Your {streak}-day streak is locked in. No matter what happens today, your progress remains untouchable. Rest up, Athlete.
-                        </Text>
-
-                        <View style={styles.protectionBadge}>
-                            <Ionicons name="shield-checkmark" size={14} color="#60A5FA" />
-                            <Text style={styles.protectionText}>SHIELD ACTIVE · 24H PROTECTED</Text>
-                        </View>
-
-                        <TouchableOpacity
-                            style={styles.freezeCloseBtn}
-                            onPress={() => setFreezeModal(false)}
-                            activeOpacity={0.8}
-                        >
-                            <Text style={styles.freezeCloseText}>UNDERSTOOD</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={styles.unfreezeLink}
-                            onPress={handleUnfreeze}
-                            activeOpacity={0.7}
-                        >
-                            <Text style={styles.unfreezeLinkText}>UNFREEZE & WORKOUT</Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-            </Modal>
 
             {/* Streak Reset Alert Modal */}
             <Modal
@@ -2056,8 +1428,7 @@ export default function HomeScreen({ navigation, route }) {
                                 </View>
                                 <View>
                                     <Text style={styles.quickMenuTitle}>MENU</Text>
-                                    <Text style={styles.quickMenuSubtitle}>QUICK NAVIGATION</Text>
-                                </View>
+                                    </View>
                             </View>
                             <TouchableOpacity
                                 style={styles.quickMenuCloseBtn}
@@ -2071,121 +1442,23 @@ export default function HomeScreen({ navigation, route }) {
                         </View>
 
                         {/* Menu Options List */}
-                        <View style={styles.quickMenuList}>
-                            <TouchableOpacity
-                                style={styles.quickMenuItem}
-                                activeOpacity={0.75}
-                                onPress={() => {
-                                    setQuickMenuVisible(false);
-                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                    navigation.navigate("AICoach");
-                                }}
-                            >
-                                <View style={[styles.quickMenuIconWrap, { backgroundColor: "rgba(48, 176, 199, 0.14)", borderColor: "rgba(48, 176, 199, 0.3)" }]}>
-                                    <Ionicons name="chatbubble-ellipses" size={20} color="#30B0C7" />
-                                </View>
-                                <View style={styles.quickMenuItemBody}>
-                                    <Text style={styles.quickMenuItemTitle}>AI Coach</Text>
-                                    <Text style={styles.quickMenuItemSub}>Fitness advice, form checks & more</Text>
-                                </View>
-                                <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={styles.quickMenuItem}
-                                activeOpacity={0.75}
-                                onPress={() => {
-                                    setQuickMenuVisible(false);
-                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                    navigation.navigate("Progress", { initialTab: 0 });
-                                }}
-                            >
-                                <View style={[styles.quickMenuIconWrap, { backgroundColor: "rgba(56, 189, 248, 0.14)", borderColor: "rgba(56, 189, 248, 0.3)" }]}>
-                                    <Ionicons name="trending-up" size={20} color="#38BDF8" />
-                                </View>
-                                <View style={styles.quickMenuItemBody}>
-                                    <Text style={styles.quickMenuItemTitle}>Analytics & Progress</Text>
-                                    <Text style={styles.quickMenuItemSub}>1RM curves, trajectories & physique</Text>
-                                </View>
-                                <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={styles.quickMenuItem}
-                                activeOpacity={0.75}
-                                onPress={() => {
-                                    setQuickMenuVisible(false);
-                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                    navigation.navigate("History");
-                                }}
-                            >
-                                <View style={[styles.quickMenuIconWrap, { backgroundColor: "rgba(255, 149, 0, 0.14)", borderColor: "rgba(255, 149, 0, 0.3)" }]}>
-                                    <Ionicons name="time" size={20} color="#FF9500" />
-                                </View>
-                                <View style={styles.quickMenuItemBody}>
-                                    <Text style={styles.quickMenuItemTitle}>History</Text>
-                                    <Text style={styles.quickMenuItemSub}>Logs, consistency & share cards</Text>
-                                </View>
-                                <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={styles.quickMenuItem}
-                                activeOpacity={0.75}
-                                onPress={() => {
-                                    setQuickMenuVisible(false);
-                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                    setManualModalVisible(true);
-                                }}
-                            >
-                                <View style={[styles.quickMenuIconWrap, { backgroundColor: "rgba(227, 30, 36, 0.14)", borderColor: "rgba(227, 30, 36, 0.3)" }]}>
-                                    <Ionicons name="create" size={20} color={COLORS.primary} />
-                                </View>
-                                <View style={styles.quickMenuItemBody}>
-                                    <Text style={styles.quickMenuItemTitle}>Manual Workout Log</Text>
-                                    <Text style={styles.quickMenuItemSub}>Backfill or log unrecorded workouts</Text>
-                                </View>
-                                <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={styles.quickMenuItem}
-                                activeOpacity={0.75}
-                                onPress={() => {
-                                    setQuickMenuVisible(false);
-                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                    setStreakAnalyticsVisible(true);
-                                }}
-                            >
-                                <View style={[styles.quickMenuIconWrap, { backgroundColor: "rgba(255, 149, 0, 0.14)", borderColor: "rgba(255, 149, 0, 0.3)" }]}>
-                                    <Ionicons name="flame" size={20} color="#FF9500" />
-                                </View>
-                                <View style={styles.quickMenuItemBody}>
-                                    <Text style={styles.quickMenuItemTitle}>Streak Analytics</Text>
-                                    <Text style={styles.quickMenuItemSub}>Active streak, freeze protection & tiers</Text>
-                                </View>
-                                <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                style={styles.quickMenuItem}
-                                activeOpacity={0.75}
-                                onPress={() => {
-                                    setQuickMenuVisible(false);
-                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                    navigation.navigate("Settings");
-                                }}
-                            >
-                                <View style={[styles.quickMenuIconWrap, { backgroundColor: "rgba(255, 255, 255, 0.08)", borderColor: "rgba(255, 255, 255, 0.15)" }]}>
-                                    <Ionicons name="settings" size={20} color="#E0E0E0" />
-                                </View>
-                                <View style={styles.quickMenuItemBody}>
-                                    <Text style={styles.quickMenuItemTitle}>Settings</Text>
-                                    <Text style={styles.quickMenuItemSub}>Preferences, sounds & customizations</Text>
-                                </View>
-                                <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
-                            </TouchableOpacity>
-                        </View>
+                        <ScrollView contentContainerStyle={styles.quickMenuList} showsVerticalScrollIndicator={false}>
+                            {[
+                                ["History", "time-outline", () => navigation.navigate("History")],
+                                ["Log a workout", "create-outline", () => setManualModalVisible(true)],
+                                ["Streak & freezes", "snow-outline", () => setStreakAnalyticsVisible(true)],
+                                ["Body measurements", "scale-outline", () => navigation.navigate("Progress", { initialTab: 2 })],
+                                ["Program guide", "book-outline", () => navigation.navigate("ProtocolIntel")],
+                                ["Settings", "settings-outline", () => navigation.navigate("Settings")],
+                            ].map(([title, icon, open]) => (
+                                <TouchableOpacity key={title} style={styles.quickMenuItem} accessibilityRole="button"
+                                    onPress={() => { setQuickMenuVisible(false); open(); }}>
+                                    <Ionicons name={icon} size={20} color="#CAD0DA" />
+                                    <Text style={[styles.quickMenuItemTitle, { flex: 1, marginLeft: 14 }]}>{title}</Text>
+                                    <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+                                </TouchableOpacity>
+                            ))}
+                        </ScrollView>
                     </View>
                 </View>
             </Modal>
@@ -2274,8 +1547,25 @@ export default function HomeScreen({ navigation, route }) {
                                 );
                             })()}
 
-                            {/* SVG Consistency Graph */}
-                            {renderSvgChart(getWeeklyHistoryData(history))}
+                            <TouchableOpacity style={styles.freezeActionSection} activeOpacity={0.8}
+                                accessibilityRole="button" onPress={() => setFreezeReasonModalVisible(true)}>
+                                <LinearGradient colors={["#19324D", "#111A28"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+                                    style={StyleSheet.absoluteFill} />
+                                <Ionicons name="snow" size={25} color="#98D5FF" />
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.freezeSectionTitle}>Streak freeze</Text>
+                                    <Text style={styles.freezeSectionDesc}>{freezeSummary(freezeLog)}</Text>
+                                </View>
+                                <Text style={styles.freezeToggleText}>{hasSchedule ? "Manage" : "Plan"}</Text>
+                                <Ionicons name="chevron-forward" color="#98D5FF" size={16} />
+                            </TouchableOpacity>
+
+                            <Disclosure inset={0} title="Weekly activity" icon="pulse-outline">
+                                {renderSvgChart(getWeeklyHistoryData(history))}
+                            </Disclosure>
+                            <Disclosure inset={0} title="Moments & milestones" icon="medal-outline">
+                                <MomentsGallery streak={streak} total={total} profile={profile} />
+                            </Disclosure>
 
                             {/* Monthly Progress Calendar */}
                             <View style={{ marginVertical: 12 }}>
@@ -2283,9 +1573,7 @@ export default function HomeScreen({ navigation, route }) {
                                 <WorkoutCalendar history={history} freezeLog={freezeLog} style={{ marginTop: 8 }} />
                             </View>
 
-                            {/* Tiers Breakdown */}
-                            <View style={styles.modalSection}>
-                                <Text style={styles.modalSectionTitle}>STREAK TIERS & XP MULTIPLIERS</Text>
+                            <Disclosure inset={0} title="Streak tiers and XP" icon="flame-outline">
                                 {["SPARK", "IGNITION", "OVERLOAD", "TITAN"].map((tName) => {
                                     let tierRange = "";
                                     let tierMult = "";
@@ -2344,71 +1632,22 @@ export default function HomeScreen({ navigation, route }) {
                                         </View>
                                     );
                                 })}
-                            </View>
+                            </Disclosure>
 
-                            {/* Quick Streak Freeze Action */}
-                            <View style={styles.freezeActionSection}>
-                                <LinearGradient
-                                    colors={isFrozen ? ["rgba(48, 176, 199, 0.14)", "rgba(48, 176, 199, 0.02)"] : ["rgba(255, 255, 255, 0.03)", "transparent"]}
-                                    style={StyleSheet.absoluteFillObject}
-                                    pointerEvents="none"
-                                />
-                                <View style={styles.freezeActionTextWrap}>
-                                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 }}>
-                                        <Ionicons name={isFrozen ? "snow" : "shield-checkmark"} size={14} color={isFrozen ? "#30B0C7" : COLORS.primary} />
-                                        <Text style={styles.freezeSectionTitle}>STREAK SHIELD STATUS</Text>
-                                    </View>
-                                    <Text style={styles.freezeSectionDesc}>
-                                        {isFrozen
-                                            ? "Today is frozen. Missing a session won't break your streak."
-                                            : "Freeze today if you need a recovery or rest day. Shields active."}
-                                    </Text>
-                                    {(() => {
-                                        const displayDate = isFrozen ? previousFreezeDate : lastFreezeDate;
-                                        if (!displayDate) return null;
-                                        try {
-                                            const date = new Date(displayDate);
-                                            const formatted = date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }).toUpperCase();
-                                            return (
-                                                <Text style={styles.previousFreezeText}>
-                                                    PREVIOUS SHIELD: {formatted}
-                                                </Text>
-                                            );
-                                        } catch {
-                                            return null;
-                                        }
-                                    })()}
-                                </View>
-                                <TouchableOpacity
-                                    style={[
-                                        styles.freezeToggleButton,
-                                        isFrozen ? styles.freezeToggleButtonActive : { backgroundColor: COLORS.primary, borderColor: COLORS.primary }
-                                    ]}
-                                    onPress={handleFreezeToggle}
-                                    activeOpacity={0.85}
-                                >
-                                    <Ionicons
-                                        name={isFrozen ? "snow" : "shield-outline"}
-                                        size={15}
-                                        color="#FFFFFF"
-                                    />
-                                    <Text style={[styles.freezeToggleText, { color: "#FFFFFF" }]}>
-                                        {isFrozen ? "FROZEN (MELT)" : "ACTIVATE"}
-                                    </Text>
-                                </TouchableOpacity>
-                            </View>
                         </ScrollView>
                     </View>
+                    <StreakFreezeModal
+                        visible={freezeReasonModalVisible}
+                        freezeLog={freezeLog}
+                        currentStreak={streak}
+                        onClose={() => setFreezeReasonModalVisible(false)}
+                        onSaved={() => {
+                            setFreezeReasonModalVisible(false);
+                            loadStats(false);
+                        }}
+                    />
                 </View>
             </Modal>
-
-            {/* Streak Freeze Reason Modal */}
-            <StreakFreezeModal
-                visible={freezeReasonModalVisible}
-                onClose={() => setFreezeReasonModalVisible(false)}
-                onConfirm={handleConfirmFreezeReason}
-                currentStreak={streak}
-            />
 
             {/* Manual Workout Log Modal */}
             <ManualWorkoutModal
@@ -2417,15 +1656,6 @@ export default function HomeScreen({ navigation, route }) {
                 onSaved={() => {
                     loadStats(true);
                 }}
-            />
-
-            {/* Exercise Detail Progression Modal */}
-            <ExerciseDetailModal
-                visible={!!selectedDetailExercise}
-                exerciseName={selectedDetailExercise}
-                onClose={() => setSelectedDetailExercise(null)}
-                history={history}
-                userBodyweight={latestBodyweight}
             />
 
             {/* Daily Readiness Check-In Modal */}
@@ -3062,6 +2292,7 @@ const styles = StyleSheet.create({
         justifyContent: "flex-end",
     },
     quickMenuCard: {
+        maxHeight: "88%",
         backgroundColor: "#16161A",
         borderTopLeftRadius: 28,
         borderTopRightRadius: 28,
@@ -3102,13 +2333,6 @@ const styles = StyleSheet.create({
         color: COLORS.text,
         letterSpacing: 0.5,
     },
-    quickMenuSubtitle: {
-        fontSize: 10,
-        fontFamily: FAMILY.monoBold,
-        color: COLORS.textSub,
-        letterSpacing: 1,
-        marginTop: 1,
-    },
     quickMenuCloseBtn: {
         width: 32,
         height: 32,
@@ -3132,28 +2356,11 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: "rgba(255, 255, 255, 0.07)",
     },
-    quickMenuIconWrap: {
-        width: 42,
-        height: 42,
-        borderRadius: 21,
-        alignItems: "center",
-        justifyContent: "center",
-        marginRight: 14,
-        borderWidth: 1,
-    },
-    quickMenuItemBody: {
-        flex: 1,
-    },
     quickMenuItemTitle: {
         fontSize: 15,
         fontFamily: FAMILY.bold,
         color: COLORS.text,
         marginBottom: 2,
-    },
-    quickMenuItemSub: {
-        fontSize: 12,
-        fontFamily: FAMILY.regular,
-        color: COLORS.textSub,
     },
 
     // Hero Card
@@ -3168,16 +2375,6 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: "rgba(255, 255, 255, 0.11)",
         alignSelf: "stretch",
-    },
-    heroBgNumber: {
-        position: "absolute",
-        top: -35,
-        right: 10,
-        fontFamily: "BebasNeue_400Regular",
-        fontSize: 170,
-        lineHeight: 170,
-        color: "rgba(255, 255, 255, 0.06)",
-        zIndex: 1,
     },
     heroContent: {
         paddingVertical: 18,
@@ -3560,44 +2757,6 @@ const styles = StyleSheet.create({
     },
 
     // ── QUICK ACTIONS 2X2 GRID ──
-    quickActionsContainer: {
-        marginHorizontal: SPACING.base,
-        marginTop: 12,
-        gap: 8,
-    },
-    quickActionRow: {
-        flexDirection: "row",
-        gap: 8,
-    },
-    quickActionCard: {
-        flex: 1,
-        backgroundColor: COLORS.bgCard,
-        borderRadius: RADIUS.md,
-        borderWidth: 1,
-        borderColor: COLORS.border,
-        padding: 12,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-    },
-    quickActionIconBox: {
-        width: 32,
-        height: 32,
-        borderRadius: RADIUS.sm,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    quickActionTitle: {
-        fontSize: 12,
-        fontFamily: FAMILY.bold,
-        color: COLORS.text,
-    },
-    quickActionSub: {
-        fontSize: 9.5,
-        fontFamily: FAMILY.regular,
-        color: COLORS.textMuted,
-        marginTop: 1,
-    },
 
     // ── SECTION HEADERS & LINKS ──
     sectionHeaderRow: {
@@ -3614,88 +2773,14 @@ const styles = StyleSheet.create({
     },
 
     // 7-Day Consistency Card
-    consistencyCard: {
-        marginHorizontal: SPACING.base,
-        marginVertical: 0,
-        borderRadius: 18,
-        borderWidth: 1,
-        borderColor: "rgba(255, 255, 255, 0.11)",
-        backgroundColor: COLORS.bgCard,
-        padding: 16,
-        overflow: "hidden",
-    },
-    consistencyHeader: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-        marginBottom: 16,
-    },
-    consistencyTitle: {
-        fontSize: 13,
-        fontFamily: FAMILY.bold,
-        letterSpacing: 0.8,
-        color: COLORS.text,
-    },
-    consistencySubtitle: {
-        fontSize: 10.5,
-        fontFamily: FAMILY.regular,
-        color: COLORS.textSub,
-        marginTop: 1,
-    },
-    consistencyBadge: {
-        backgroundColor: "rgba(255, 255, 255, 0.04)",
-        paddingHorizontal: 8,
-        paddingVertical: 3.5,
-        borderRadius: RADIUS.sm,
-        borderWidth: 1,
-        borderColor: COLORS.border,
-    },
-    consistencyBadgeText: {
-        fontSize: 9.5,
-        fontFamily: FAMILY.mono,
-        color: COLORS.textSub,
-    },
-    consistencyGridContainer: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-    },
-    gridCellWrapper: {
-        alignItems: "center",
-        gap: 8,
-    },
-    gridCellDayLabel: {
-        fontFamily: FAMILY.medium,
-        fontSize: 11,
-        color: COLORS.textMuted,
-        textAlign: "center",
-    },
-    gridCircle: {
-        width: 36,
-        height: 36,
-        borderRadius: 18,
-        borderWidth: 1,
-        justifyContent: "center",
-        alignItems: "center",
-    },
     gridCircleToday: {
         borderColor: COLORS.primary,
         borderWidth: 2,
         backgroundColor: "rgba(227, 30, 36, 0.12)",
     },
-    gridCircleTodayDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        backgroundColor: COLORS.primary,
-    },
     gridCircleFrozen: {
         borderColor: "rgba(48, 176, 199, 0.4)",
         backgroundColor: "rgba(48, 176, 199, 0.12)",
-    },
-    gridCircleInactive: {
-        borderColor: "rgba(255, 255, 255, 0.08)",
-        backgroundColor: "rgba(255, 255, 255, 0.03)",
     },
     consistencyLegendRow: {
         flexDirection: "row",
@@ -3878,9 +2963,6 @@ const styles = StyleSheet.create({
         fontSize: 8.5,
         color: COLORS.textMuted,
     },
-    modalSection: {
-        marginBottom: 20,
-    },
     modalSectionTitle: {
         fontFamily: FAMILY.bold,
         fontSize: 12.5,
@@ -3944,61 +3026,12 @@ const styles = StyleSheet.create({
         fontSize: 9,
     },
     freezeActionSection: {
-        flexDirection: "row",
-        backgroundColor: COLORS.bgCard,
-        borderRadius: RADIUS.lg,
-        borderWidth: 1,
-        borderColor: COLORS.border,
-        padding: 16,
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: 12,
-        overflow: "hidden",
+        flexDirection: "row", alignItems: "center", gap: 10, overflow: "hidden",
+        borderRadius: 18, borderWidth: 1, borderColor: "#34506A", padding: 16, marginBottom: 16,
     },
-    freezeActionTextWrap: {
-        flex: 1,
-        marginRight: 8,
-    },
-    freezeSectionTitle: {
-        fontFamily: FAMILY.bold,
-        fontSize: 13,
-        color: COLORS.text,
-        marginBottom: 4,
-    },
-    freezeSectionDesc: {
-        fontFamily: FAMILY.regular,
-        fontSize: 11,
-        color: COLORS.textSub,
-        lineHeight: 16,
-    },
-    previousFreezeText: {
-        fontFamily: FAMILY.mono,
-        fontSize: 9,
-        color: COLORS.textSub,
-        marginTop: 6,
-    },
-    freezeToggleButton: {
-        paddingHorizontal: 14,
-        height: 38,
-        borderRadius: RADIUS.md,
-        backgroundColor: COLORS.bg,
-        borderWidth: 1,
-        borderColor: COLORS.border,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 6,
-    },
-    freezeToggleButtonActive: {
-        backgroundColor: "rgba(227, 30, 36, 0.12)",
-        borderWidth: 1,
-        borderColor: "rgba(227, 30, 36, 0.4)",
-    },
-    freezeToggleText: {
-        fontFamily: FAMILY.bold,
-        fontSize: 11,
-        color: COLORS.text,
-    },
+    freezeSectionTitle: { fontFamily: FAMILY.accent2, fontSize: 18, color: "#F1F9FF", marginBottom: 4 },
+    freezeSectionDesc: { fontFamily: FAMILY.body, fontSize: 12, lineHeight: 17, color: "#B3C9DF" },
+    freezeToggleText: { fontFamily: FAMILY.bold, fontSize: 13, color: "#98D5FF" },
 
     // Section headers
     sectionHeader: {
@@ -4170,6 +3203,17 @@ const styles = StyleSheet.create({
         color: COLORS.textSub,
     },
 
+    createLink: { flexDirection: "row", alignItems: "center", gap: 3 },
+    createLabel: { color: "#FF7378", fontFamily: FAMILY.sans, fontSize: 13 },
+    shortcuts: {
+        flexDirection: "row", marginHorizontal: 16, marginTop: 16, paddingVertical: 6,
+        backgroundColor: "#121318", borderRadius: 18, marginBottom: 6,
+    },
+    shortcut: { flex: 1, alignItems: "center", justifyContent: "center", gap: 7, minHeight: 62 },
+    shortcutLabel: { color: "#E5E7ED", fontFamily: FAMILY.sans, fontSize: 13 },
+    reviewActions: { flexDirection: "row", gap: 10 },
+    reviewButton: { flex: 1, backgroundColor: "#1A1C23", alignItems: "center", justifyContent: "center", borderRadius: 12, minHeight: 44 },
+    reviewBody: { gap: 12, paddingHorizontal: 16 },
     // Library Horizontal Cards
     libraryScroll: {
         paddingHorizontal: SPACING.base,
@@ -4177,56 +3221,20 @@ const styles = StyleSheet.create({
         paddingBottom: 4,
     },
     libraryCard: {
-        width: 142,
-        height: 104,
-        backgroundColor: COLORS.bgCard,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: "rgba(255, 255, 255, 0.08)",
-        paddingTop: 16,
-        paddingBottom: 14,
-        paddingHorizontal: 16,
-        paddingLeft: 18,
-        justifyContent: "flex-start",
-        position: "relative",
-        overflow: "hidden",
+        width: 156, minHeight: 150, padding: 14, justifyContent: "space-between", gap: 16,
+        backgroundColor: "#132420", borderRadius: 20, borderWidth: 1, borderColor: "#292B31", overflow: "hidden",
     },
-    libraryCardSpine: {
-        position: "absolute",
-        left: 0,
-        top: 0,
-        bottom: 0,
-        width: 3.5,
-    },
+    libraryImage: { ...StyleSheet.absoluteFillObject, width: "100%", height: "100%", opacity: 0.8 },
+    libraryTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
     libraryDayText: {
-        fontSize: 11,
-        fontFamily: FAMILY.bold,
-        color: "rgba(255, 255, 255, 0.45)",
-        letterSpacing: 1.2,
-        marginBottom: 6,
+        fontSize: 11, fontFamily: FAMILY.monoBold, color: "#fff", backgroundColor: "#080A0ED9",
+        letterSpacing: 1, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 7, overflow: "hidden",
     },
-    libraryTitleText: {
-        fontSize: 15,
-        fontFamily: FAMILY.bold,
-        color: COLORS.text,
-        lineHeight: 19,
-        letterSpacing: -0.2,
-    },
+    libraryToday: { fontSize: 10, fontFamily: FAMILY.bold, color: "#fff", textShadowColor: "#000", textShadowRadius: 5 },
+    libraryTitleText: { fontSize: 21, fontFamily: FAMILY.accent2, color: "#fff", lineHeight: 22 },
+    libraryMeta: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 9 },
+    libraryCount: { fontSize: 9, color: "#CBD0D9", fontFamily: FAMILY.monoBold, letterSpacing: 0.6 },
 
-    customCard: {
-        marginHorizontal: SPACING.base, backgroundColor: COLORS.bgCard, borderRadius: RADIUS.card,
-        borderWidth: 1, borderColor: COLORS.border,
-        padding: 20,
-        flexDirection: "row", justifyContent: "space-between", alignItems: "center",
-    },
-    customTitle: { fontSize: 16, fontFamily: FAMILY.semibold, color: COLORS.text },
-    customSub: { fontSize: 11, color: COLORS.textSub, marginTop: 4, fontFamily: FAMILY.regular },
-    customIconWrap: {
-        width: 36, height: 36, borderRadius: RADIUS.pill,
-        backgroundColor: "rgba(237, 234, 227, 0.05)",
-        alignItems: "center", justifyContent: "center",
-        borderWidth: 1, borderColor: COLORS.border,
-    },
 
     // Moments
     momentCard: {
@@ -4509,43 +3517,7 @@ const styles = StyleSheet.create({
         letterSpacing: 1,
     },
 
-    // Freeze Modal
-    freezeOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-    freezeModalContent: {
-        width: '100%', maxWidth: 380, borderRadius: 28, padding: 26, alignItems: 'center',
-        borderWidth: 1.2, borderColor: 'rgba(255, 255, 255, 0.18)', backgroundColor: 'rgba(16, 26, 48, 0.85)',
-        overflow: 'hidden',
-    },
-    snowCircle: {
-        width: 68, height: 68, borderRadius: RADIUS.pill, backgroundColor: 'rgba(96, 165, 250, 0.12)',
-        alignItems: 'center', justifyContent: 'center', marginBottom: 16,
-        borderWidth: 1.2, borderColor: 'rgba(96, 165, 250, 0.25)',
-    },
-    freezeStatus: { fontSize: 9.5, fontFamily: FAMILY.semibold, color: '#93C5FD', letterSpacing: 2, marginBottom: 6 },
-    freezeTitle: { fontSize: 20, fontFamily: FAMILY.bold, color: COLORS.text, textAlign: 'center', lineHeight: 24 },
-    freezeDesc: {
-        fontSize: 13, fontFamily: FAMILY.regular, color: 'rgba(255, 255, 255, 0.7)',
-        textAlign: 'center', lineHeight: 20, marginBottom: 20
-    },
-    protectionBadge: {
-        flexDirection: 'row', alignItems: 'center', gap: 6,
-        backgroundColor: 'rgba(96, 165, 250, 0.10)', paddingHorizontal: 14, paddingVertical: 7,
-        borderRadius: RADIUS.pill, marginBottom: 24, borderWidth: 1, borderColor: 'rgba(96, 165, 250, 0.22)'
-    },
-    protectionText: { fontSize: 10, fontFamily: FAMILY.semibold, color: '#BFDBFE', letterSpacing: 0.5 },
-    freezeCloseBtn: {
-        width: '100%', height: 50, borderRadius: RADIUS.pill, backgroundColor: COLORS.primary,
-        alignItems: 'center', justifyContent: 'center'
-    },
-    freezeCloseText: { fontSize: 12, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: 1 },
-    unfreezeLink: { marginTop: 14, paddingVertical: 8, paddingHorizontal: 16 },
-    unfreezeLinkText: { fontSize: 11, fontFamily: FAMILY.semibold, color: 'rgba(255, 255, 255, 0.45)', letterSpacing: 0.8 },
-
     // Footer
-    footer: { alignItems: "center", marginTop: 6, paddingHorizontal: SPACING.base },
-    footerDivider: { width: 32, height: 1, backgroundColor: "rgba(255, 255, 255, 0.10)", marginBottom: 8, borderRadius: 1 },
-    footerVersion: { fontSize: 9, fontFamily: FAMILY.mono, color: COLORS.textMuted, letterSpacing: 0.8, marginBottom: 3 },
-    footerAuthor: { fontSize: 8.5, fontFamily: FAMILY.medium, color: COLORS.textMuted, letterSpacing: 0.4 },
 
     // Streak Reset Modal Styles
     resetOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.85)', justifyContent: 'center', alignItems: 'center', padding: 20 },

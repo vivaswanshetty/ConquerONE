@@ -4,12 +4,11 @@ import {
     StatusBar, Dimensions, Platform
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { COLORS, FAMILY, RADIUS } from "../utils/theme";
+import { COLORS, FAMILY } from "../utils/theme";
 
 const { width, height } = Dimensions.get("window");
 
 export default function UpdateScreen() {
-    const [progress] = useState(new Animated.Value(0));
     const [spin] = useState(new Animated.Value(0));
     const [fade] = useState(new Animated.Value(0));
 
@@ -21,23 +20,17 @@ export default function UpdateScreen() {
             useNativeDriver: true,
         }).start();
 
-        // Progress simulation (since fetchUpdateAsync is black-box)
-        Animated.timing(progress, {
-            toValue: 1,
-            duration: 8000,
-            easing: Easing.out(Easing.quad),
-            useNativeDriver: false,
-        }).start();
-
         // Infinite rotation for the ring
-        Animated.loop(
+        const spinner = Animated.loop(
             Animated.timing(spin, {
                 toValue: 1,
                 duration: 2000,
                 easing: Easing.linear,
                 useNativeDriver: true,
             })
-        ).start();
+        );
+        spinner.start();
+        return () => spinner.stop();
     }, []);
 
     const rotate = spin.interpolate({
@@ -53,7 +46,6 @@ export default function UpdateScreen() {
                 {/* Header */}
                 <View style={styles.header}>
                     <Text style={styles.title}>UPDATING{"\n"}CONQUER ONE</Text>
-                    <Text style={styles.subtitle}>DOWNLOADING LATEST UPDATE</Text>
                 </View>
 
                 {/* Progress Ring */}
@@ -70,24 +62,6 @@ export default function UpdateScreen() {
                     <View style={styles.centerHole} />
                 </View>
 
-                {/* Glass Cards */}
-                <View style={styles.footer}>
-                    <View style={styles.glassCard}>
-                        <LinearGradient
-                            colors={["rgba(255,255,255,0.06)", "rgba(255,255,255,0.02)"]}
-                            style={StyleSheet.absoluteFill}
-                        />
-                        <Text style={styles.cardText}>RESTORING ZEN SESSIONS</Text>
-                    </View>
-
-                    <View style={[styles.glassCard, { marginTop: 12 }]}>
-                        <LinearGradient
-                            colors={["rgba(255,255,255,0.06)", "rgba(255,255,255,0.02)"]}
-                            style={StyleSheet.absoluteFill}
-                        />
-                        <Text style={styles.cardText}>OPTIMIZING PERFORMANCE DATA</Text>
-                    </View>
-                </View>
             </Animated.View>
 
             {/* Ambient Background Glow */}
@@ -120,13 +94,6 @@ const styles = StyleSheet.create({
         letterSpacing: 2,
         lineHeight: 42,
     },
-    subtitle: {
-        fontSize: 10,
-        fontFamily: FAMILY.medium,
-        color: COLORS.textSub,
-        letterSpacing: 4,
-        marginTop: 16,
-    },
     ringContainer: {
         width: 220,
         height: 220,
@@ -157,27 +124,6 @@ const styles = StyleSheet.create({
         borderRadius: 99,
         backgroundColor: "#000",
         position: "absolute",
-    },
-    footer: {
-        marginTop: 100,
-        width: "100%",
-        paddingHorizontal: 40,
-    },
-    glassCard: {
-        height: 60,
-        borderRadius: RADIUS.lg,
-        overflow: "hidden",
-        justifyContent: "center",
-        alignItems: "center",
-        borderWidth: 1,
-        borderColor: "rgba(255,255,255,0.1)",
-    },
-    cardText: {
-        fontSize: 11,
-        fontFamily: FAMILY.semibold,
-        color: COLORS.text,
-        letterSpacing: 1.5,
-        opacity: 0.8,
     },
     glow: {
         position: "absolute",

@@ -1,3 +1,6 @@
+import RecordBurst, { gold } from "../components/RecordBurst";
+import Disclosure from "../components/Disclosure";
+import FormGuide from "../components/FormGuide";
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
     View, Text, TouchableOpacity, StyleSheet, Image,
@@ -12,7 +15,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import { COLORS, FONTS, SPACING, RADIUS, FAMILY, GRADIENTS } from "../utils/theme";
+import { COLORS, FONTS, SPACING, RADIUS, FAMILY } from "../utils/theme";
 import { saveWorkoutComplete, formatDuration, tryUpdatePR, getPRRecords, getWorkoutHistory, saveActiveWorkoutSession, getActiveWorkoutSession, clearActiveWorkoutSession, getLatestUserBodyweight, getActiveProgram } from "../utils/storage";
 import { getWorkoutDayTargets, evaluateCompletedSetFeedback } from "../utils/analytics";
 import { syncAndroidWidget } from "../utils/widgetSync";
@@ -27,11 +30,8 @@ import {
 } from "../utils/audio";
 
 const { width } = Dimensions.get("window");
-const RING = 210;
-const STROKE = 12;
-const R = (RING - STROKE) / 2;
-const CIRC = 2 * Math.PI * R;
-
+const RING = Math.max(220, Math.min(width * 0.72, Dimensions.get("window").height * 0.35, 312));
+const STROKE = 8;
 // MET-based calorie burn (kcal) from elapsed seconds
 const liveCalories = (elapsedSec, bodyKg = 75) =>
     Math.round((5.0 * bodyKg * elapsedSec) / 3600);
@@ -129,82 +129,9 @@ function RingTimer({ progress, isWork, size, stroke, timeLeft, isRunning = false
     const fill = circ * Math.max(0, Math.min(1, safeProgress));
     const isUrgent = safeTimeLeft <= 5 && safeTimeLeft > 0;
 
-    const activeColor = isWork ? (isRunning ? COLORS.primary : COLORS.text) : COLORS.textMuted;
-    const pulseAnim = useRef(new Animated.Value(1)).current;
-
-    useEffect(() => {
-        if (!isRunning) return;
-        pulseAnim.setValue(1);
-        const duration = isUrgent ? 600 : (isWork ? 2000 : 3000);
-        const anim = Animated.loop(
-            Animated.sequence([
-                Animated.timing(pulseAnim, {
-                    toValue: isUrgent ? 1.18 : 1.10,
-                    duration: duration,
-                    useNativeDriver: true,
-                }),
-                Animated.timing(pulseAnim, {
-                    toValue: 1.0,
-                    duration: duration,
-                    useNativeDriver: true,
-                })
-            ])
-        );
-        anim.start();
-        return () => anim.stop();
-    }, [isWork, isUrgent, isRunning]);
-
-    const scaleOut = pulseAnim;
-    const opacityOut = pulseAnim.interpolate({
-        inputRange: [1, isUrgent ? 1.18 : 1.10],
-        outputRange: [isUrgent ? 0.5 : 0.25, 0.0]
-    });
-
-    const scaleIn = pulseAnim.interpolate({
-        inputRange: [1, isUrgent ? 1.18 : 1.10],
-        outputRange: [1.0, isUrgent ? 1.06 : 1.04]
-    });
-    const opacityIn = pulseAnim.interpolate({
-        inputRange: [1, isUrgent ? 1.18 : 1.10],
-        outputRange: [isUrgent ? 0.7 : 0.4, 0.15]
-    });
-
+    const activeColor = isWork ? (isRunning || isUrgent ? COLORS.primary : COLORS.text) : COLORS.textMuted;
     return (
         <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
-            {/* Concentric Breathing Halo - only while set is actively running */}
-            {isRunning && isWork && (
-                <>
-                    <Animated.View style={{
-                        position: "absolute",
-                        width: size,
-                        height: size,
-                        borderRadius: size / 2,
-                        borderWidth: 2,
-                        borderColor: isUrgent ? COLORS.primary : activeColor,
-                        opacity: opacityOut,
-                        transform: [{ scale: scaleOut }],
-                    }} />
-
-                    <Animated.View style={{
-                        position: "absolute",
-                        width: size - stroke * 2,
-                        height: size - stroke * 2,
-                        borderRadius: (size - stroke * 2) / 2,
-                        borderWidth: 1,
-                        borderColor: isUrgent ? COLORS.primary : activeColor,
-                        opacity: opacityIn,
-                        transform: [{ scale: scaleIn }],
-                    }} />
-
-                    <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
-                        <LinearGradient
-                            colors={["rgba(122,46,34,0.08)", "transparent"]}
-                            style={{ width: size * 0.8, height: size * 0.8, borderRadius: size * 0.4 }}
-                        />
-                    </View>
-                </>
-            )}
-
             <Svg width={size} height={size} style={{ position: "absolute" }}>
                 <Circle
                     cx={size / 2} cy={size / 2} r={r}
@@ -670,7 +597,7 @@ const pm = StyleSheet.create({
 });
 
 /* ── PR Toast ─────────────────────────────────────────────── */
-function PRToast({ visible, exerciseName, weightKg, reps, weightUnit, onDismiss, onPauseTimer, onResumeTimer, topOffset = 8 }) {
+function PRToast({ visible, durationSec, eventId, exerciseName, weightKg, reps, weightUnit, onDismiss, onPauseTimer, onResumeTimer, topOffset = 8 }) {
     const insets = useSafeAreaInsets();
     const slideAnim = useRef(new Animated.Value(-120)).current;
     const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -766,20 +693,18 @@ function PRToast({ visible, exerciseName, weightKg, reps, weightUnit, onDismiss,
             ]}
         >
             <LinearGradient
-                colors={["rgba(227, 30, 36, 0.25)", "rgba(13, 13, 13, 0.98)"]}
+                colors={["rgba(105, 74, 18, 0.97)", "rgba(13, 13, 13, 0.98)"]}
                 style={StyleSheet.absoluteFill}
                 start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.5 }}
             />
-            <View style={pt.trophyContainer}>
-                <Ionicons name="trophy" size={18} color={COLORS.primary} />
-            </View>
+            {visible && <RecordBurst key={eventId} />}
             <View style={pt.info}>
-                <Text style={pt.label}>NEW PERFORMANCE RECORD</Text>
+                <Text style={[pt.label, { color: gold }]}>PERSONAL RECORD</Text>
                 <Text style={pt.name} numberOfLines={1}>{(exerciseName || "EXERCISE").toUpperCase()}</Text>
             </View>
             <View style={pt.valBox}>
-                <Text style={pt.val}>{displayWeight(weightKg, weightUnit)}</Text>
-                {reps > 0 && <Text style={pt.subVal}>{reps} REPS</Text>}
+                <Text style={pt.val}>{durationSec ? `${durationSec}s` : weightKg > 0 ? displayWeight(weightKg, weightUnit) : `${reps} reps`}</Text>
+                {!durationSec && weightKg > 0 && reps > 0 && <Text style={[pt.subVal, { color: gold }]}>{reps} REPS</Text>}
             </View>
         </Animated.View>
     );
@@ -898,12 +823,6 @@ const pt = StyleSheet.create({
         shadowOpacity: 0.5,
         shadowRadius: 16,
     },
-    trophyContainer: {
-        width: 38, height: 38, borderRadius: 12,
-        backgroundColor: "rgba(227, 30, 36, 0.12)",
-        alignItems: "center", justifyContent: "center",
-        borderWidth: 1, borderColor: "rgba(227, 30, 36, 0.25)",
-    },
     info: { flex: 1 },
     label: { fontSize: 8, fontFamily: FAMILY.semibold, color: COLORS.primary, letterSpacing: 1.5 },
     name: { fontSize: 13, fontFamily: FAMILY.bold, color: COLORS.text, marginTop: 4 },
@@ -919,7 +838,7 @@ const pt = StyleSheet.create({
 
 
 /* ── Rest Overlay ─────────────────────────────────────────── */
-function RestOverlay({ phase, timeLeft, onSkip, settings, mindsetTip }) {
+function RestOverlay({ phase, timeLeft, settings, mindsetTip }) {
     const isUrgent = timeLeft <= 5 && timeLeft > 0;
 
     const minutes = Math.floor(timeLeft / 60);
@@ -930,7 +849,7 @@ function RestOverlay({ phase, timeLeft, onSkip, settings, mindsetTip }) {
 
     const isSetRest = phase?.type === "set_rest";
 
-    // Dynamic, continuously rotating motivational quotes
+    // A new cue on each rest, with tap to change.
     const [tipText, setTipText] = useState(() => {
         if (mindsetTip) return mindsetTip;
         const rand = Math.floor(Math.random() * REST_MINDSET.length);
@@ -968,14 +887,6 @@ function RestOverlay({ phase, timeLeft, onSkip, settings, mindsetTip }) {
         cycleQuote();
     }, [phaseKey]);
 
-    // Rotate continuously every 6.5 seconds during rest
-    useEffect(() => {
-        const timer = setInterval(() => {
-            cycleQuote();
-        }, 6500);
-        return () => clearInterval(timer);
-    }, [cycleQuote]);
-
     const handleTipPress = () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         cycleQuote();
@@ -989,19 +900,8 @@ function RestOverlay({ phase, timeLeft, onSkip, settings, mindsetTip }) {
             style={ro.container}
         >
             <View style={ro.mainContent}>
-                <View style={ro.topRow}>
-                    <View style={ro.badge}>
-                        <Text style={ro.badgeText}>
-                            {isSetRest ? "RESTING" : "NEXT EXERCISE"}
-                        </Text>
-                    </View>
-                    <TouchableOpacity onPress={onSkip} style={ro.skipBtn} activeOpacity={0.7} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-                        <Text style={[ro.skipText, { color: COLORS.primary }]}>SKIP REST</Text>
-                        <Ionicons name="chevron-forward" size={12} color={COLORS.primary} />
-                    </TouchableOpacity>
-                </View>
-
-                <Text style={[ro.timer, isUrgent && { color: COLORS.primary }]}>
+                <Text style={ro.badgeText}>REST</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[ro.timer, isUrgent && { color: COLORS.primary }]}>
                     {timeStr}
                 </Text>
                 <Text style={ro.timerUnit}>{timeLeft >= 60 ? "MINUTES REMAINING" : "SECONDS REMAINING"}</Text>
@@ -1030,7 +930,7 @@ function RestOverlay({ phase, timeLeft, onSkip, settings, mindsetTip }) {
                         <Text style={ro.nextLabel}>NEXT UP</Text>
                         <Text style={ro.nextName} numberOfLines={2} adjustsFontSizeToFit>{phase.nextExercise.name.toUpperCase()}</Text>
                         <View style={ro.setIndicator}>
-                            <Text style={ro.setLabel}>UPCOMING: SET 01 / {String(phase.nextExercise.sets).padStart(2, '0')}</Text>
+                            <Text style={ro.setLabel}>SET 01 / {String(phase.nextExercise.sets).padStart(2, '0')}</Text>
                             <View style={ro.setDots}>
                                 {Array.from({ length: phase.nextExercise.sets }).map((_, i) => (
                                     <View key={i} style={[
@@ -1087,24 +987,10 @@ const ro = StyleSheet.create({
         paddingBottom: 16,
     },
     mainContent: { width: "100%", alignItems: "center" },
-    topRow: {
-        flexDirection: "row", justifyContent: "space-between",
-        alignItems: "center", width: "100%", marginBottom: 32,
-    },
-    badge: {
-        paddingHorizontal: 14, paddingVertical: 6, borderRadius: RADIUS.pill,
-        backgroundColor: COLORS.glassBg,
-        borderWidth: 1, borderColor: COLORS.glassBorder,
-    },
-    badgeText: { fontSize: 10, fontFamily: FAMILY.semibold, color: COLORS.textSub, letterSpacing: 2 },
-    skipBtn: {
-        flexDirection: "row", alignItems: "center", gap: 4,
-        paddingVertical: 4, paddingHorizontal: 6,
-    },
-    skipText: { fontSize: 9, fontFamily: FAMILY.medium, color: COLORS.textMuted, letterSpacing: 1.5 },
+    badgeText: { marginBottom: 8, fontSize: 12, fontFamily: FAMILY.semibold, color: COLORS.textSub, letterSpacing: 2 },
     timer: {
-        fontSize: 120, fontFamily: FAMILY.monoBold, color: COLORS.text,
-        letterSpacing: -6, lineHeight: 120,
+        maxWidth: "100%", fontSize: 136, fontFamily: FAMILY.monoBold, color: COLORS.text,
+        letterSpacing: -6, lineHeight: 148,
     },
     timerUnit: { fontSize: 10, color: COLORS.textMuted, fontFamily: FAMILY.mono, letterSpacing: 3, marginBottom: 32 },
     nextCard: {
@@ -1535,7 +1421,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
     // Auto-save active workout session state to AsyncStorage on any progression change
     useEffect(() => {
-        if (!isHydrated) return; // Prevent overwriting active session on initial mount before hydration
+        if (!isHydrated || completingRef.current) return;
         if (phases.length > 0 && activeDayRef.current) {
             const curPh = phases[phaseIdx];
             saveActiveWorkoutSession({
@@ -1594,10 +1480,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         try { await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch { }
     }, []);
 
-    const showPRToast = useCallback((exerciseName, weightKg, reps) => {
+    const showPRToast = useCallback((exerciseName, weightKg, reps, durationSec) => {
         clearTimeout(feedbackTimer.current);
         setFeedbackToast(null);
-        setPRToast({ visible: true, exerciseName, weightKg, reps });
+        setPRToast({ visible: true, exerciseName, weightKg, reps, durationSec, eventId: Date.now() });
         clearTimeout(toastTimer.current);
         toastTimer.current = setTimeout(() => {
             setPRToast(t => ({ ...t, visible: false }));
@@ -1646,57 +1532,41 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
 
     const advancePhase = useCallback((phasesArr, currentIdx) => {
         const next = currentIdx + 1;
-        if (next >= phasesArr.length) {
+        const nextPhase = phasesArr[next];
+        const finished = phasesArr[currentIdx];
+        const log = loggedExercisesRef.current[finished.exIdx];
+        const setLog = log?.loggedSets?.find(item => item.set === finished.set);
+        if (finished.type === "active" && setLoggingRef.current && !setLog?.completed && !setLog?.skipped) {
+            const previous = log?.loggedSets?.find(item => item.set === finished.set - 1 && item.completed)
+                || prRecordsRef.current?.[finished.exercise.name];
+            setPRModal({
+                visible: true,
+                exerciseName: finished.exercise.name,
+                exIdx: finished.exIdx,
+                setNum: finished.set,
+                initialWeight: previous?.weightKg || "",
+                initialReps: finished.isReps
+                    ? previous?.reps || finished.repRange?.match(/^\d+/)?.[0] || ""
+                    : previous?.durationSec || finished.duration,
+                finalSet: !nextPhase,
+            });
+            if (!nextPhase) {
+                clearInterval(elapsedRef.current);
+                setPaused(true);
+                return;
+            }
+        }
+        if (!nextPhase) {
             completeWorkout();
             return;
         }
         fadeTransition();
-        const nextPhase = phasesArr[next];
         phaseStartTimeRef.current = Date.now();
         if (nextPhase.type === "active") {
             if (nextPhase.exercise.side) announceSide(nextPhase.exercise.side);
             else announceWorkStart();
         } else {
             announceSetDone();
-            const completedPhase = phasesArr[currentIdx];
-            if (completedPhase?.type === "active" && setLoggingRef.current) {
-                setTimeout(() => {
-                    const exLog = loggedExercisesRef.current[completedPhase.exIdx];
-                    let initW = "";
-                    let initR = "";
-                    
-                    if (exLog && completedPhase.set > 1) {
-                        const prevSet = exLog.loggedSets.find(s => s.set === completedPhase.set - 1);
-                        if (prevSet && prevSet.completed) {
-                            initW = prevSet.weightKg;
-                            initR = prevSet.reps;
-                        }
-                    } else if (completedPhase.set === 1 && prRecordsRef.current) {
-                        const exPR = prRecordsRef.current[completedPhase.exercise.name];
-                        if (exPR) {
-                            initW = exPR.weightKg;
-                            initR = exPR.reps;
-                        }
-                    }
-                    
-                    if (!initW && !initR) {
-                        const repRange = completedPhase.repRange;
-                        if (repRange) {
-                            const match = repRange.match(/^(\d+)/);
-                            if (match) initR = match[1];
-                        }
-                    }
-                    
-                    setPRModal({
-                        visible: true,
-                        exerciseName: completedPhase.exercise.name,
-                        exIdx: completedPhase.exIdx,
-                        setNum: completedPhase.set,
-                        initialWeight: initW,
-                        initialReps: initR
-                    });
-                }, 600);
-            }
         }
         setPhaseIdx(next);
         phaseIdxRef.current = next;
@@ -1854,7 +1724,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 day: { ...currDay, exercises: loggedExercisesRef.current },
                 durationSec: dur,
                 streak: result?.streak || 0, total: result?.total || 0,
-                newPRs: newPRsFound,
+                newPRs: newPRsFoundRef.current,
                 caloriesBurned: liveCalories(dur),
                 showCalories: settings.showCalories,
                 xpGained: result?.xpGained || 0,
@@ -1972,12 +1842,18 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             if (result.isNewPR) {
                 isNewPRFound = true;
                 hapticNotify();
-                setNewPRsFound(prev => [...prev, { name: exerciseName, weightKg, reps, loadType }]);
-                showPRToast(exerciseName, weightKg, reps);
+                newPRsFoundRef.current = [...newPRsFoundRef.current, { name: exerciseName, weightKg, reps, loadType, durationSec }];
+                setNewPRsFound(newPRsFoundRef.current);
+                showPRToast(exerciseName, weightKg, reps, durationSec);
                 if (prRecordsRef.current) {
                     prRecordsRef.current[exerciseName] = { weightKg, reps, loadType, totalSystemLoadKg };
                 }
             }
+        }
+
+        if (prModal.finalSet) {
+            await completeWorkout();
+            return;
         }
 
         // Only evaluate instantaneous micro-feedback if this set was NOT a new PR (prevent dual overlapping banners)
@@ -2025,6 +1901,10 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
         setLoggedExercises(next);
         loggedExercisesRef.current = next;
 
+        if (prModal.finalSet) {
+            completeWorkout();
+            return;
+        }
         if (activeDayRef.current && phasesRef.current.length > 0) {
             saveActiveWorkoutSession({
                 day: activeDayRef.current,
@@ -2094,6 +1974,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 exerciseName={prToast.exerciseName}
                 weightKg={prToast.weightKg}
                 reps={prToast.reps}
+                durationSec={prToast.durationSec}
+                eventId={prToast.eventId}
                 weightUnit={settings.weightUnit}
                 onDismiss={handlePRToastDismiss}
                 onPauseTimer={pausePRTimer}
@@ -2105,7 +1987,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
             <PRModal
                 visible={prModal.visible}
                 exerciseName={prModal.exerciseName}
-                onClose={() => setPRModal(prev => ({ ...prev, visible: false }))}
+                onClose={prModal.finalSet ? handlePRSkip : () => setPRModal(prev => ({ ...prev, visible: false }))}
                 onSave={handlePRSave}
                 onSkip={handlePRSkip}
                 weightUnit={settings.weightUnit}
@@ -2123,7 +2005,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 <View style={styles.topCenter}>
                     <Text style={styles.topTitle}>{activeDay?.target || "Workout"}</Text>
                     <Text style={styles.topSub}>
-                        {activeProgram?.isTemporaryDeload ? `DELOAD v${activeProgram?.version || "1.0.0"}` : `v${activeProgram?.version || "1.0.0"}`} • {pct}% Complete
+                        {activeProgram?.isTemporaryDeload ? "Deload · " : ""}{pct}% complete
                     </Text>
                 </View>
                 {/* Calorie counter */}
@@ -2159,7 +2041,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                         <RestOverlay
                             phase={currentPhase}
                             timeLeft={timeLeft}
-                            onSkip={handleSkip}
                             settings={settings}
                             mindsetTip={mindsetTip}
                         />
@@ -2167,20 +2048,20 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                     <View style={styles.controls}>
                         <TouchableOpacity
                             style={[styles.ctrlSec, phaseIdx === 0 && styles.ctrlSecDisabled]}
-                            onPress={handlePrev} disabled={phaseIdx === 0} activeOpacity={0.7}>
+                            accessibilityLabel="Previous" onPress={handlePrev} disabled={phaseIdx === 0} activeOpacity={0.7}>
                             <Ionicons name="play-skip-back" size={20} color={COLORS.text} />
                         </TouchableOpacity>
 
                         {running && !paused ? (
                             <TouchableOpacity style={styles.ctrlMainWide} onPress={handleSkip} activeOpacity={0.85}>
                                 <View style={styles.ctrlMainWideInner}>
-                                    <Text style={styles.ctrlMainWideText}>Skip Rest</Text>
+                                    <Text numberOfLines={1} adjustsFontSizeToFit style={styles.ctrlMainWideText}>Skip Rest</Text>
                                     <Ionicons name="play-skip-forward" size={18} color="#EDEAE3" />
                                 </View>
                             </TouchableOpacity>
                         ) : (
                             <View style={styles.ctrlCenterSlot}>
-                                <TouchableOpacity style={styles.ctrlMain} onPress={handlePlayPause} activeOpacity={0.85}>
+                                <TouchableOpacity accessibilityLabel={!running ? "Start" : paused ? "Resume" : "Pause"} style={styles.ctrlMain} onPress={handlePlayPause} activeOpacity={0.85}>
                                     <View style={[styles.ctrlMainInner, { backgroundColor: COLORS.primary }]}>
                                         <Ionicons
                                             name={!running ? "play" : paused ? "play" : "pause"}
@@ -2191,8 +2072,9 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                             </View>
                         )}
 
-                        <TouchableOpacity style={styles.ctrlSec} onPress={handleSkip} activeOpacity={0.7}>
-                            <Ionicons name="play-skip-forward" size={20} color={COLORS.text} />
+                        <TouchableOpacity style={styles.ctrlSec} onPress={running && !paused ? handlePlayPause : handleSkip}
+                            accessibilityLabel={running && !paused ? "Pause" : "Skip"} activeOpacity={0.7}>
+                            <Ionicons name={running && !paused ? "pause" : "play-skip-forward"} size={20} color={COLORS.text} />
                         </TouchableOpacity>
                     </View>
                 </Animated.View>
@@ -2200,12 +2082,6 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                 /* WORK phase */
                 <ScrollView showsVerticalScrollIndicator={false} overScrollMode="never" contentContainerStyle={styles.scroll}>
                     <Animated.View style={{ opacity: fadeAnim, alignItems: "center" }}>
-
-                        {/* Phase tag */}
-                        <View style={styles.phaseTag}>
-                            <View style={styles.phaseTagDot} />
-                            <Text style={styles.phaseTagText}>WORKING SET</Text>
-                        </View>
 
                         {/* Exercise name */}
                         <Text style={styles.exName}>{ex.name}</Text>
@@ -2245,73 +2121,33 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                                     </>
                                 ) : (
                                     <>
-                                        <Text style={[styles.timerNum, { color: timeLeft <= 5 ? COLORS.primary : COLORS.text }]}>
+                                        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.timerNum, { color: timeLeft <= 5 ? COLORS.primary : COLORS.text }]}>
                                             {formatTime(timeLeft)}
                                         </Text>
-                                        <Text style={styles.timerUnit}>SECONDS</Text>
+                                        <Text style={styles.timerUnit}>{timeLeft >= 60 ? "MIN / SEC" : "SECONDS"}</Text>
                                     </>
                                 )}
                             </View>
                         </View>
 
-                        {/* Reference Image during work */}
-                        {ex.image ? (
-                            <View style={styles.workImgBox}>
-                                <Image source={ex.image} style={styles.workImg} resizeMode="contain" />
-                            </View>
-                        ) : (
-                            <View style={styles.workInfoPanel}>
-                                <LinearGradient
-                                    colors={GRADIENTS.subtleCard}
-                                    style={StyleSheet.absoluteFill}
-                                    start={{ x: 0, y: 0 }}
-                                    end={{ x: 0.2, y: 1 }}
-                                />
-                                <Text style={styles.infoPanelTitle}>{ex.primaryTarget || "Target Muscle"}</Text>
-                                <ScrollView
-                                    horizontal
-                                    showsHorizontalScrollIndicator={false}
-                                    style={styles.infoPanelScroll}
-                                    contentContainerStyle={styles.infoPanelBadgeRow}
-                                >
-                                    <View style={styles.infoPanelBadge}>
-                                        <Ionicons name="barbell-outline" size={12} color={COLORS.textSub} />
-                                        <Text style={styles.infoPanelBadgeText}>{ex.equipment || "Equipment"}</Text>
-                                    </View>
-                                    {ex.tag && (
-                                        <View style={[styles.infoPanelBadge, { borderColor: COLORS.border, backgroundColor: "transparent" }]}>
-                                            <Ionicons name="bookmark-outline" size={12} color={COLORS.textSub} />
-                                            <Text style={[styles.infoPanelBadgeText, { color: COLORS.textSub }]}>{ex.tag}</Text>
-                                        </View>
-                                    )}
-                                    {getSuggestedWeight(ex.name) ? (
-                                        <View style={[styles.infoPanelBadge, { borderColor: COLORS.border, backgroundColor: COLORS.bg }]}>
-                                            <Ionicons name="trending-up-outline" size={12} color={COLORS.textSub} />
-                                            <Text style={[styles.infoPanelBadgeText, { color: COLORS.text }]}>Suggested: {getSuggestedWeight(ex.name)}</Text>
-                                        </View>
-                                    ) : null}
-                                </ScrollView>
-                            </View>
-                        )}
-
                         {/* Controls */}
                         <View style={styles.controls}>
                             <TouchableOpacity
                                 style={[styles.ctrlSec, phaseIdx === 0 && styles.ctrlSecDisabled]}
-                                onPress={handlePrev} disabled={phaseIdx === 0} activeOpacity={0.7}>
+                                accessibilityLabel="Previous" onPress={handlePrev} disabled={phaseIdx === 0} activeOpacity={0.7}>
                                 <Ionicons name="play-skip-back" size={20} color={COLORS.text} />
                             </TouchableOpacity>
 
                             {currentPhase.isReps && running && !paused ? (
                                 <TouchableOpacity style={styles.ctrlMainWide} onPress={handleSkip} activeOpacity={0.85}>
                                     <View style={styles.ctrlMainWideInner}>
-                                        <Text style={styles.ctrlMainWideText}>Set Complete</Text>
+                                        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.ctrlMainWideText}>Set Complete</Text>
                                         <Ionicons name="checkmark-circle" size={18} color="#EDEAE3" />
                                     </View>
                                 </TouchableOpacity>
                             ) : (
                                 <View style={styles.ctrlCenterSlot}>
-                                    <TouchableOpacity style={styles.ctrlMain} onPress={handlePlayPause} activeOpacity={0.85}>
+                                    <TouchableOpacity accessibilityLabel={!running ? "Start" : paused ? "Resume" : "Pause"} style={styles.ctrlMain} onPress={handlePlayPause} activeOpacity={0.85}>
                                         <View style={[styles.ctrlMainInner, { backgroundColor: COLORS.primary }]}>
                                             <Ionicons
                                                 name={!running ? "play" : paused ? "play" : "pause"}
@@ -2322,50 +2158,18 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                                 </View>
                             )}
 
-                            <TouchableOpacity style={styles.ctrlSec} onPress={handleSkip} activeOpacity={0.7}>
-                                <Ionicons name="play-skip-forward" size={20} color={COLORS.text} />
+                            <TouchableOpacity style={styles.ctrlSec} onPress={currentPhase.isReps && running && !paused ? handlePlayPause : handleSkip}
+                                accessibilityLabel={currentPhase.isReps && running && !paused ? "Pause" : "Skip"} activeOpacity={0.7}>
+                                <Ionicons name={currentPhase.isReps && running && !paused ? "pause" : "play-skip-forward"} size={20} color={COLORS.text} />
                             </TouchableOpacity>
                         </View>
 
-                        {/* Recent Workout Logs */}
-                        {recentLogs ? (
-                            <View style={styles.recentLogsCard}>
-                                <View style={styles.recentLogsHeader}>
-                                    <Ionicons name="time-outline" size={14} color={COLORS.textMuted} />
-                                    <Text style={styles.recentLogsLabel}>Recent Logs ({recentLogs.date})</Text>
-                                </View>
-                                <View style={styles.recentLogsSets}>
-                                    {recentLogs.loggedSets.map((s, i) => {
-                                        let setText = `${s.weightKg > 0 ? displayWeight(s.weightKg, settings.weightUnit) : "—"} × ${s.reps} reps`;
-                                        if (s.loadType === "timed") {
-                                            setText = `${s.durationSec || s.reps || 0}s`;
-                                        } else if (s.loadType === "bodyweight") {
-                                            setText = typeof s.bodyweightKg === "number" && s.bodyweightKg > 0
-                                                ? `BW (${displayWeight(s.bodyweightKg, settings.weightUnit)}) × ${s.reps}`
-                                                : `BW × ${s.reps}`;
-                                        } else if (s.loadType === "weighted_bodyweight") {
-                                            setText = `BW +${displayWeight(s.weightKg, settings.weightUnit)} × ${s.reps}`;
-                                        } else if (s.loadType === "assisted_bodyweight") {
-                                            setText = `Assisted -${displayWeight(s.weightKg, settings.weightUnit)} × ${s.reps}`;
-                                        }
-                                        return (
-                                            <View key={i} style={styles.recentSetRow}>
-                                                <View style={styles.recentSetBadge}>
-                                                    <Text style={styles.recentSetBadgeText}>S{s.set}</Text>
-                                                </View>
-                                                <Text style={styles.recentSetText}>{setText}</Text>
-                                            </View>
-                                        );
-                                    })}
-                                </View>
-                            </View>
-                        ) : null}
-
+                        <FormGuide key={ex.name} exercise={ex} active />
                         {/* Log PR button */}
                         {settings.setLoggingEnabled && (
                             <TouchableOpacity
                                 style={styles.logPRBtn}
-                                onPress={() => setPRModal({ visible: true, exerciseName: ex.name })}
+                                onPress={() => setPRModal({ visible: true, exerciseName: ex.name, exIdx: currentPhase.exIdx, setNum: currentPhase.set })}
                                 activeOpacity={0.8}
                             >
                                 <Ionicons name="clipboard-outline" size={16} color={COLORS.text} />
@@ -2373,22 +2177,59 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                             </TouchableOpacity>
                         )}
 
-                        {/* Form Protocol */}
-                        {isWork && ex.tips?.length > 0 && (
-                            <View style={styles.formCard}>
-                                <View style={styles.formLabelRow}>
-                                    <Ionicons name="shield-checkmark" size={14} color={COLORS.textSub} />
-                                    <Text style={styles.formLabel}>Technique Tips</Text>
-                                </View>
-                                {ex.tips.map((tip, i) => (
-                                    <View key={i} style={styles.tipRow}>
-                                        <View style={styles.tipDot} />
-                                        <Text style={styles.tipText}>{tip}</Text>
+                        <Disclosure title="Exercise details" icon="information-circle-outline" key={`details-${ex.name}`} summary={[ex.primaryTarget, ex.equipment, ex.tag].filter(Boolean).join(" · ")}>
+                            {ex.image && <View style={styles.workImgBox}><Image source={ex.image} style={styles.workImg} resizeMode="contain" /></View>}
+                            {!!getSuggestedWeight(ex.name) && <Text style={styles.infoPanelBadgeText}>Suggested load · {getSuggestedWeight(ex.name)}</Text>}
+                            {/* Recent Workout Logs */}
+                            {recentLogs ? (
+                                <View style={styles.recentLogsCard}>
+                                    <View style={styles.recentLogsHeader}>
+                                        <Ionicons name="time-outline" size={14} color={COLORS.textMuted} />
+                                        <Text style={styles.recentLogsLabel}>Recent Logs ({recentLogs.date})</Text>
                                     </View>
-                                ))}
-                            </View>
-                        )}
+                                    <View style={styles.recentLogsSets}>
+                                        {recentLogs.loggedSets.map((s, i) => {
+                                            let setText = `${s.weightKg > 0 ? displayWeight(s.weightKg, settings.weightUnit) : "—"} × ${s.reps} reps`;
+                                            if (s.loadType === "timed") {
+                                                setText = `${s.durationSec || s.reps || 0}s`;
+                                            } else if (s.loadType === "bodyweight") {
+                                                setText = typeof s.bodyweightKg === "number" && s.bodyweightKg > 0
+                                                    ? `BW (${displayWeight(s.bodyweightKg, settings.weightUnit)}) × ${s.reps}`
+                                                    : `BW × ${s.reps}`;
+                                            } else if (s.loadType === "weighted_bodyweight") {
+                                                setText = `BW +${displayWeight(s.weightKg, settings.weightUnit)} × ${s.reps}`;
+                                            } else if (s.loadType === "assisted_bodyweight") {
+                                                setText = `Assisted -${displayWeight(s.weightKg, settings.weightUnit)} × ${s.reps}`;
+                                            }
+                                            return (
+                                                <View key={i} style={styles.recentSetRow}>
+                                                    <View style={styles.recentSetBadge}>
+                                                        <Text style={styles.recentSetBadgeText}>S{s.set}</Text>
+                                                    </View>
+                                                    <Text style={styles.recentSetText}>{setText}</Text>
+                                                </View>
+                                            );
+                                        })}
+                                    </View>
+                                </View>
+                            ) : null}
 
+                            {/* Form Protocol */}
+                            {isWork && ex.tips?.length > 0 && (
+                                <View style={styles.formCard}>
+                                    <View style={styles.formLabelRow}>
+                                        <Ionicons name="shield-checkmark" size={14} color={COLORS.textSub} />
+                                        <Text style={styles.formLabel}>Technique Tips</Text>
+                                    </View>
+                                    {ex.tips.map((tip, i) => (
+                                        <View key={i} style={styles.tipRow}>
+                                            <View style={styles.tipDot} />
+                                            <Text style={styles.tipText}>{tip}</Text>
+                                        </View>
+                                    ))}
+                                </View>
+                            )}
+                        </Disclosure>
                     </Animated.View>
                 </ScrollView>
             )}
@@ -2571,14 +2412,6 @@ const styles = StyleSheet.create({
     restContainer: { flex: 1, backgroundColor: COLORS.bg, justifyContent: "space-between", paddingBottom: 28 },
     restContent: { flex: 1, width: "100%" },
 
-    phaseTag: {
-        flexDirection: "row", alignItems: "center", gap: 6,
-        paddingHorizontal: 14, paddingVertical: 6, borderRadius: RADIUS.pill,
-        borderWidth: 1, borderColor: COLORS.primary, backgroundColor: "rgba(122, 46, 34, 0.12)",
-        marginTop: 32,
-    },
-    phaseTagDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: COLORS.primary },
-    phaseTagText: { fontSize: 9, fontFamily: FAMILY.semibold, letterSpacing: 1.5, color: COLORS.text },
 
     exName: {
         fontSize: 30, fontFamily: FAMILY.accent2, color: COLORS.text,
@@ -2590,7 +2423,7 @@ const styles = StyleSheet.create({
         marginTop: 8,
     },
 
-    setIndicator: { marginTop: 32, alignItems: "center" },
+    setIndicator: { marginTop: 16, alignItems: "center" },
     setLabel: { fontSize: 11, fontFamily: FAMILY.mono, color: COLORS.textSub, marginBottom: 12 },
     setDots: { flexDirection: "row", gap: 6 },
     dot: { width: 22, height: 3, borderRadius: 1.5, backgroundColor: "rgba(237, 234, 227, 0.1)" },
@@ -2598,11 +2431,11 @@ const styles = StyleSheet.create({
     dotDone: { backgroundColor: "rgba(237, 234, 227, 0.3)" },
 
     timerWrap: {
-        marginTop: 48, width: RING, height: RING,
+        marginTop: 22, width: RING, height: RING,
         alignItems: "center", justifyContent: "center",
     },
-    timerInner: { position: "absolute", alignItems: "center" },
-    timerNum: { fontSize: 60, fontFamily: FAMILY.monoBold, letterSpacing: -1 },
+    timerInner: { position: "absolute", width: RING * 0.82, alignItems: "center" },
+    timerNum: { fontSize: RING * 0.30, fontFamily: FAMILY.monoBold, letterSpacing: -1 },
     timerUnit: { fontSize: 9, fontFamily: FAMILY.mono, color: COLORS.textSub, letterSpacing: 2, marginTop: -2 },
 
     controls: {
@@ -2685,32 +2518,6 @@ const styles = StyleSheet.create({
         borderWidth: 1, borderColor: COLORS.border,
     },
     workImg: { width: "100%", height: "100%" },
-    workInfoPanel: {
-        width: width - 40, marginHorizontal: 20, height: 144, borderRadius: 24,
-        backgroundColor: COLORS.bgCard,
-        marginTop: 28, overflow: "hidden",
-        borderWidth: 1, borderColor: COLORS.border,
-        alignItems: "center", justifyContent: "space-evenly",
-    },
-    infoPanelTitle: {
-        fontSize: 19, fontFamily: FAMILY.bold, color: COLORS.text, textAlign: "center",
-        textAlignVertical: "center", letterSpacing: 0.2, lineHeight: 24,
-        includeFontPadding: false, margin: 0, padding: 0,
-    },
-    infoPanelScroll: {
-        width: "100%",
-        flexGrow: 0,
-        height: 36,
-    },
-    infoPanelBadgeRow: {
-        flexDirection: "row", gap: 8, justifyContent: "center", alignItems: "center",
-        paddingHorizontal: 16, minWidth: "100%", minHeight: 36,
-    },
-    infoPanelBadge: {
-        flexDirection: "row", alignItems: "center", gap: 6,
-        paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADIUS.pill,
-        borderWidth: 1, borderColor: COLORS.border, backgroundColor: "rgba(255, 255, 255, 0.03)",
-    },
     infoPanelBadgeText: {
         fontSize: 10.5, fontFamily: FAMILY.medium, color: COLORS.textSub, letterSpacing: 0.2,
     },

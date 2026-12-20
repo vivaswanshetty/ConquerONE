@@ -1,3 +1,4 @@
+import { dayKey } from "./streak";
 /**
  * Conquer ONE — Pure Analytics & Calculation Engine
  * 
@@ -2813,7 +2814,8 @@ export const getMissedWorkoutAdvisory = (
     program = null,
     history = [],
     todayDate = null,
-    readinessHistory = []
+    readinessHistory = [],
+    freezeLog = []
 ) => {
     const programDays = (program && Array.isArray(program.days) && program.days.length > 0)
         ? program.days
@@ -2841,9 +2843,12 @@ export const getMissedWorkoutAdvisory = (
     });
 
     // Check if any programmed days prior to today were missed
+    const protectedDates = new Set(freezeLog.map(entry => entry.date));
     const missedDays = [];
     for (let d = 1; d < todayDayNum && d <= 6; d++) {
-        if (!loggedDayNums.has(d)) {
+        const scheduled = new Date(monday);
+        scheduled.setDate(monday.getDate() + d - 1);
+        if (!loggedDayNums.has(d) && !protectedDates.has(dayKey(scheduled))) {
             const matched = programDays.find(p => p.day === d);
             if (matched) {
                 missedDays.push(matched);
@@ -3864,7 +3869,8 @@ export const getBodyweightPerformanceCorrelation = (
         "Barbell Back Squat",
         "Overhead Press (OHP)",
         "Lat Pulldown — Wide Grip",
-        "Barbell Bent-Over Row"
+        "Barbell Bent-Over Row",
+        "Chest-Supported Machine Row"
     ];
 
     const compoundSlopes = [];

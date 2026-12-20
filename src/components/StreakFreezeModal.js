@@ -1,516 +1,185 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import {
-    Modal,
-    View,
-    Text,
-    StyleSheet,
-    TouchableOpacity,
-    TextInput,
-    Animated,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    Dimensions,
+    Modal, View, Text, StyleSheet, TouchableOpacity, TextInput,
+    KeyboardAvoidingView, Platform, ScrollView,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import { COLORS, FAMILY, RADIUS } from "../utils/theme";
+import { COLORS, FAMILY } from "../utils/theme";
+import { dayKey, shiftDay, formatDay } from "../utils/streak";
+import { applyStreakFreeze, withdrawStreakFreeze } from "../utils/storage";
 
-const { width } = Dimensions.get("window");
-
-const REASON_PRESETS = [
-    {
-        id: "rest",
-        label: "Rest & Recovery",
-        icon: "battery-charging-outline",
-        tag: "🔋 Hypertrophy",
-        desc: "Tissue repair, nervous system reset & fatigue dissipation.",
-    },
-    {
-        id: "sick",
-        label: "Sick / Unwell",
-        icon: "medkit-outline",
-        tag: "🤒 Immune Health",
-        desc: "Prioritizing immune recovery so you can return at full power.",
-    },
-    {
-        id: "injury",
-        label: "Injury / Rehab",
-        icon: "bandage-outline",
-        tag: "🩹 Longevity",
-        desc: "Smart athletes rest to protect joints, tendons & muscles.",
-    },
-    {
-        id: "busy",
-        label: "Work / Long Hours",
-        icon: "briefcase-outline",
-        tag: "💼 High Demand",
-        desc: "Work deadline or busy hours. Protecting your momentum.",
-    },
-    {
-        id: "travel",
-        label: "Travel & Transit",
-        icon: "airplane-outline",
-        tag: "✈️ Travel",
-        desc: "On the move without gym access. Resume tomorrow.",
-    },
-    {
-        id: "personal",
-        label: "Personal / Family",
-        icon: "heart-outline",
-        tag: "🏠 Life First",
-        desc: "Life events come first. Your hard-earned streak is safe.",
-    },
-    {
-        id: "other",
-        label: "Other Reason",
-        icon: "create-outline",
-        tag: "✍️ Custom",
-        desc: "Specify your custom reason below.",
-    },
+const reasons = [
+    ["Rest & Recovery", "battery-charging-outline"], ["Exams", "school-outline"],
+    ["Sick / Unwell", "medkit-outline"], ["Injury / Rehab", "bandage-outline"],
+    ["Work / Long Hours", "briefcase-outline"], ["Travel & Transit", "airplane-outline"],
+    ["Personal / Family", "heart-outline"], ["Other Reason", "create-outline"],
 ];
+const ice = "#98D5FF";
 
-export default function StreakFreezeModal({
-    visible,
-    onClose,
-    onConfirm,
-    currentStreak = 0,
-}) {
-    const [selectedReason, setSelectedReason] = useState(REASON_PRESETS[0].label);
-    const [customNote, setCustomNote] = useState("");
-    const [isSubmitting, setIsSubmitting] = useState(false);
+function Stepper({ label, value, onChange, minimum }) {
+    return (
+        <View style={s.step}>
+            <Text style={s.label}>{label}</Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Decrease ${label}`}
+                disabled={minimum} onPress={() => onChange(-1)} style={s.icon}>
+                <Ionicons name="remove" size={18} color={minimum ? "#485260" : ice} />
+            </TouchableOpacity>
+            <Text style={s.value}>{value}</Text>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Increase ${label}`}
+                onPress={() => onChange(1)} style={s.icon}>
+                <Ionicons name="add" size={18} color={ice} />
+            </TouchableOpacity>
+        </View>
+    );
+}
 
-    const fadeAnim = useRef(new Animated.Value(0)).current;
-    const scaleAnim = useRef(new Animated.Value(0.92)).current;
+export default function StreakFreezeModal({ visible, onClose, onSaved, freezeLog, currentStreak }) {
+    const [start, setStart] = useState(dayKey);
+    const [days, setDays] = useState(1);
+    const [reason, setReason] = useState(reasons[0][0]);
+    const [note, setNote] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const today = dayKey();
+    const end = shiftDay(start, days - 1);
+    const upcoming = freezeLog.filter(f => f.date >= today).slice().sort((a, b) => a.date.localeCompare(b.date));
+    const covered = upcoming.filter(f => f.date >= start && f.date <= end).length;
+    const range = days === 1 ? formatDay(start) : `${formatDay(start)} – ${formatDay(end)}`;
+
+    const selectStart = date => {
+        setStart(date);
+        setError("");
+        const entry = freezeLog.find(f => f.date === date);
+        if (entry) {
+            const preset = reasons.some(([label]) => label === entry.reason);
+            setReason(preset ? entry.reason : "Other Reason");
+            setNote(preset ? entry.note || "" : entry.reason);
+        }
+    };
 
     useEffect(() => {
         if (visible) {
-            setSelectedReason(REASON_PRESETS[0].label);
-            setCustomNote("");
-            setIsSubmitting(false);
-            Animated.parallel([
-                Animated.timing(fadeAnim, {
-                    toValue: 1,
-                    duration: 220,
-                    useNativeDriver: true,
-                }),
-                Animated.spring(scaleAnim, {
-                    toValue: 1,
-                    friction: 7,
-                    tension: 65,
-                    useNativeDriver: true,
-                }),
-            ]).start();
-        } else {
-            fadeAnim.setValue(0);
-            scaleAnim.setValue(0.92);
+            setDays(1);
+            setNote("");
+            setReason(reasons[0][0]);
+            selectStart(dayKey());
         }
     }, [visible]);
 
-    const activePreset = REASON_PRESETS.find(p => p.label === selectedReason) || REASON_PRESETS[0];
-
-    const handleSelectPreset = (preset) => {
-        Haptics.selectionAsync();
-        setSelectedReason(preset.label);
-    };
-
-    const handleConfirm = async () => {
-        if (isSubmitting) return;
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        setIsSubmitting(true);
-        const finalReason = selectedReason === "Other Reason" && customNote.trim()
-            ? customNote.trim()
-            : selectedReason;
-        const finalNote = selectedReason === "Other Reason" ? "" : customNote.trim();
-        await onConfirm({ reason: finalReason, note: finalNote });
-        setIsSubmitting(false);
-    };
+    async function submit(remove) {
+        if (busy) return;
+        setBusy(true);
+        const custom = reason === "Other Reason" && note.trim();
+        const saved = remove
+            ? await withdrawStreakFreeze(start, days)
+            : await applyStreakFreeze(custom || reason, custom ? "" : note.trim(), start, days);
+        setBusy(false);
+        if (!saved) {
+            setError("Couldn’t save. Check the dates and try again.");
+            return;
+        }
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        onSaved();
+    }
 
     return (
-        <Modal
-            visible={visible}
-            transparent
-            animationType="none"
-            onRequestClose={onClose}
-        >
-            <KeyboardAvoidingView
-                behavior={Platform.OS === "ios" ? "padding" : undefined}
-                style={styles.overlay}
-            >
-                <Animated.View
-                    style={[
-                        styles.backdrop,
-                        { opacity: fadeAnim }
-                    ]}
-                >
-                    <TouchableOpacity
-                        style={StyleSheet.absoluteFill}
-                        onPress={onClose}
-                        activeOpacity={1}
-                    />
-                </Animated.View>
-
-                <Animated.View
-                    style={[
-                        styles.cardContainer,
-                        {
-                            opacity: fadeAnim,
-                            transform: [{ scale: scaleAnim }],
-                        },
-                    ]}
-                >
-                    {/* Glowing ice accent border gradient */}
-                    <LinearGradient
-                        colors={["rgba(96, 165, 250, 0.25)", "rgba(48, 176, 199, 0.08)", "rgba(255, 255, 255, 0.02)"]}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={StyleSheet.absoluteFillObject}
-                        pointerEvents="none"
-                    />
-
-                    <ScrollView
-                        showsVerticalScrollIndicator={false}
-                        contentContainerStyle={styles.scrollContent}
-                        keyboardShouldPersistTaps="handled"
-                    >
-                        {/* Header icon badge */}
-                        <View style={styles.headerIconRow}>
-                            <View style={styles.iconCircle}>
-                                <LinearGradient
-                                    colors={["#30B0C7", "#1E40AF"]}
-                                    style={StyleSheet.absoluteFillObject}
-                                    start={{ x: 0, y: 0 }}
-                                    end={{ x: 1, y: 1 }}
-                                />
-                                <Ionicons name="snow" size={24} color="#FFFFFF" />
-                            </View>
-                            <TouchableOpacity style={styles.closeBtn} onPress={onClose} activeOpacity={0.7}>
-                                <Ionicons name="close" size={20} color={COLORS.textMuted} />
+        <Modal visible={visible} transparent animationType="fade" onRequestClose={busy ? undefined : onClose}>
+            <KeyboardAvoidingView style={s.overlay} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+                <TouchableOpacity style={StyleSheet.absoluteFill} disabled={busy} onPress={onClose} />
+                <View style={s.card}>
+                    <LinearGradient colors={["#193048", "#10151D", "#101116"]} locations={[0, 0.38, 1]} style={StyleSheet.absoluteFill} />
+                    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+                        <View style={s.row}>
+                            <Ionicons name="snow" color={ice} size={26} />
+                            <Text style={[s.label, { color: ice }]}>STREAK SHIELD  /  {currentStreak}D</Text>
+                            <TouchableOpacity accessibilityLabel="Close" onPress={onClose} disabled={busy} style={s.icon}>
+                                <Ionicons name="close" size={21} color="#fff" />
                             </TouchableOpacity>
                         </View>
+                        <Text style={s.title}>Plan a break</Text>
+                        <Text style={s.copy}>Your streak holds on protected days. Workouts still count if you train.</Text>
 
-                        {/* Title and streak banner */}
-                        <Text style={styles.title}>ACTIVATE STREAK SHIELD</Text>
-                        <Text style={styles.subtitle}>
-                            Protect your momentum. Your streak remains intact and today is registered as an excused recovery day.
-                        </Text>
-
-                        {currentStreak > 0 && (
-                            <View style={styles.streakBadgeRow}>
-                                <View style={styles.streakBadge}>
-                                    <Ionicons name="flame" size={13} color="#F97316" />
-                                    <Text style={styles.streakBadgeText}>
-                                        {currentStreak}-DAY STREAK WILL BE PRESERVED
-                                    </Text>
-                                </View>
-                            </View>
+                        {!!upcoming.length && (
+                            <>
+                                <Text style={s.caption}>PROTECTED DATES · TAP TO MANAGE</Text>
+                                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                                    {upcoming.map(f => (
+                                        <TouchableOpacity key={f.date} style={[s.chip, start === f.date && s.selected]}
+                                            onPress={() => { selectStart(f.date); setDays(1); }}>
+                                            <Text style={s.chipText}>{formatDay(f.date)}</Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </ScrollView>
+                            </>
                         )}
-
-                        {/* Reason Selector Section */}
-                        <View style={styles.sectionHeaderRow}>
-                            <Text style={styles.sectionTitle}>SELECT REASON</Text>
-                            <Text style={styles.sectionSubtitle}>Tap a category</Text>
+                        <View style={s.panel}>
+                            <Stepper label="Starts" value={start === today ? "Today" : formatDay(start)}
+                                minimum={start <= today} onChange={n => selectStart(shiftDay(start, n))} />
+                            <View style={s.rule} />
+                            <Stepper label="Length" value={days === 1 ? "1 day" : days + " days"}
+                                minimum={days === 1} onChange={n => setDays(d => Math.max(1, d + n))} />
                         </View>
-
-                        <View style={styles.presetsGrid}>
-                            {REASON_PRESETS.map((preset) => {
-                                const isSelected = selectedReason === preset.label;
-                                return (
-                                    <TouchableOpacity
-                                        key={preset.id}
-                                        style={[
-                                            styles.presetChip,
-                                            isSelected && styles.presetChipActive,
-                                        ]}
-                                        onPress={() => handleSelectPreset(preset)}
-                                        activeOpacity={0.75}
-                                    >
-                                        <Ionicons
-                                            name={preset.icon}
-                                            size={14}
-                                            color={isSelected ? "#60A5FA" : COLORS.textMuted}
-                                            style={{ marginRight: 6 }}
-                                        />
-                                        <Text
-                                            style={[
-                                                styles.presetChipText,
-                                                isSelected && styles.presetChipTextActive,
-                                            ]}
-                                            numberOfLines={1}
-                                        >
-                                            {preset.label}
-                                        </Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
+                        <View style={s.row}>
+                            {[1, 3, 4, 7].map(n => (
+                                <TouchableOpacity key={n} accessibilityRole="button" accessibilityState={{ selected: days === n }}
+                                    onPress={() => setDays(n)} style={[s.chip, { flex: 1 }, days === n && s.selected]}>
+                                    <Text style={s.chipText}>{n === 1 ? "1 day" : n + " days"}</Text>
+                                </TouchableOpacity>
+                            ))}
                         </View>
-
-                        {/* Active reason explainer card */}
-                        <View style={styles.explainerCard}>
-                            <View style={styles.explainerTagRow}>
-                                <Text style={styles.explainerTag}>{activePreset.tag}</Text>
-                            </View>
-                            <Text style={styles.explainerText}>{activePreset.desc}</Text>
+                        <Text style={s.caption}>REASON</Text>
+                        <View style={s.reasons}>
+                            {reasons.map(([label, icon]) => (
+                                <TouchableOpacity key={label} accessibilityRole="button" accessibilityState={{ selected: label === reason }}
+                                    style={[s.chip, s.reason, label === reason && s.selected]}
+                                    onPress={() => setReason(label)}>
+                                    <Ionicons name={icon} color={label === reason ? ice : COLORS.textSub} size={16} />
+                                    <Text style={[s.chipText, { flexShrink: 1 }]}>{label}</Text>
+                                </TouchableOpacity>
+                            ))}
                         </View>
-
-                        {/* Optional note input */}
-                        <View style={styles.inputSection}>
-                            <Text style={styles.inputLabel}>
-                                {selectedReason === "Other Reason" ? "SPECIFY YOUR REASON" : "ADDITIONAL NOTE (OPTIONAL)"}
-                            </Text>
-                            <TextInput
-                                style={styles.textInput}
-                                placeholder={
-                                    selectedReason === "Other Reason"
-                                        ? "e.g., Heavy physical labor today..."
-                                        : "e.g., Feeling sore, will double up tomorrow..."
-                                }
-                                placeholderTextColor={COLORS.textMuted}
-                                value={customNote}
-                                onChangeText={setCustomNote}
-                                maxLength={100}
-                                returnKeyType="done"
-                            />
-                        </View>
-
-                        {/* Action buttons */}
-                        <TouchableOpacity
-                            style={[
-                                styles.confirmBtn,
-                                isSubmitting && { opacity: 0.6 }
-                            ]}
-                            onPress={handleConfirm}
-                            disabled={isSubmitting}
-                            activeOpacity={0.85}
-                        >
-                            <LinearGradient
-                                colors={["#30B0C7", "#2563EB"]}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 0 }}
-                                style={StyleSheet.absoluteFillObject}
-                            />
-                            <Ionicons name="snow" size={16} color="#FFFFFF" style={{ marginRight: 8 }} />
-                            <Text style={styles.confirmBtnText}>
-                                {isSubmitting ? "ACTIVATING SHIELD..." : "PROTECT STREAK TODAY"}
-                            </Text>
+                        <TextInput value={note} onChangeText={setNote} style={s.input} maxLength={160}
+                            placeholder={reason === "Other Reason" ? "Your reason" : "Optional note"} placeholderTextColor="#8795A9" />
+                        {!!covered && <Text style={s.copy}>Saving replaces the reason on {covered} protected {covered === 1 ? "date" : "dates"} in this range.</Text>}
+                        {!!error && <Text accessibilityRole="alert" style={{ color: "#FF9292" }}>{error}</Text>}
+                        <TouchableOpacity disabled={busy} accessibilityRole="button" style={s.primary} onPress={() => submit(false)}>
+                            <Text style={s.action}>{busy ? "Saving…" : (covered === days ? "Update" : "Freeze") + "  ·  " + range}</Text>
                         </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={styles.cancelBtn}
-                            onPress={onClose}
-                            activeOpacity={0.7}
-                            disabled={isSubmitting}
-                        >
-                            <Text style={styles.cancelBtnText}>CANCEL & CONTINUE TRAINING</Text>
-                        </TouchableOpacity>
+                        {!!covered && (
+                            <TouchableOpacity disabled={busy} style={s.cancel} onPress={() => submit(true)}>
+                                <Text style={[s.action, { color: "#FFA49B" }]}>Unfreeze {range}</Text>
+                            </TouchableOpacity>
+                        )}
                     </ScrollView>
-                </Animated.View>
+                </View>
             </KeyboardAvoidingView>
         </Modal>
     );
 }
 
-const styles = StyleSheet.create({
-    overlay: {
-        flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
-        paddingHorizontal: 20,
-    },
-    backdrop: {
-        ...StyleSheet.absoluteFillObject,
-        backgroundColor: "rgba(0, 0, 0, 0.78)",
-    },
-    cardContainer: {
-        width: Math.min(width - 32, 440),
-        maxHeight: "88%",
-        backgroundColor: "#0D0E12",
-        borderRadius: RADIUS.xl,
-        borderWidth: 1,
-        borderColor: "rgba(96, 165, 250, 0.28)",
-        overflow: "hidden",
-        shadowColor: "#60A5FA",
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.25,
-        shadowRadius: 24,
-        elevation: 12,
-    },
-    scrollContent: {
-        padding: 22,
-    },
-    headerIconRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        marginBottom: 14,
-    },
-    iconCircle: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        alignItems: "center",
-        justifyContent: "center",
-        overflow: "hidden",
-        borderWidth: 1.5,
-        borderColor: "rgba(255, 255, 255, 0.3)",
-    },
-    closeBtn: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        backgroundColor: "rgba(255, 255, 255, 0.06)",
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    title: {
-        fontFamily: FAMILY.black,
-        fontSize: 18,
-        letterSpacing: 0.8,
-        color: COLORS.text,
-        marginBottom: 6,
-    },
-    subtitle: {
-        fontFamily: FAMILY.regular,
-        fontSize: 13,
-        lineHeight: 18,
-        color: COLORS.textMuted,
-        marginBottom: 14,
-    },
-    streakBadgeRow: {
-        marginBottom: 18,
-    },
-    streakBadge: {
-        flexDirection: "row",
-        alignItems: "center",
-        alignSelf: "flex-start",
-        backgroundColor: "rgba(249, 115, 22, 0.12)",
-        borderColor: "rgba(249, 115, 22, 0.3)",
-        borderWidth: 1,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: RADIUS.full,
-        gap: 6,
-    },
-    streakBadgeText: {
-        fontFamily: FAMILY.bold,
-        fontSize: 11,
-        letterSpacing: 0.4,
-        color: "#F97316",
-    },
-    sectionHeaderRow: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-        marginBottom: 10,
-    },
-    sectionTitle: {
-        fontFamily: FAMILY.bold,
-        fontSize: 11,
-        letterSpacing: 0.8,
-        color: COLORS.textMuted,
-    },
-    sectionSubtitle: {
-        fontFamily: FAMILY.regular,
-        fontSize: 11,
-        color: COLORS.textSub,
-    },
-    presetsGrid: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        gap: 8,
-        marginBottom: 12,
-    },
-    presetChip: {
-        flexDirection: "row",
-        alignItems: "center",
-        paddingHorizontal: 12,
-        paddingVertical: 9,
-        borderRadius: RADIUS.md,
-        backgroundColor: "rgba(255, 255, 255, 0.04)",
-        borderWidth: 1,
-        borderColor: "rgba(255, 255, 255, 0.08)",
-    },
-    presetChipActive: {
-        backgroundColor: "rgba(96, 165, 250, 0.16)",
-        borderColor: "#60A5FA",
-    },
-    presetChipText: {
-        fontFamily: FAMILY.medium,
-        fontSize: 12,
-        color: COLORS.textMuted,
-    },
-    presetChipTextActive: {
-        color: "#FFFFFF",
-        fontFamily: FAMILY.bold,
-    },
-    explainerCard: {
-        backgroundColor: "rgba(48, 176, 199, 0.08)",
-        borderWidth: 1,
-        borderColor: "rgba(48, 176, 199, 0.2)",
-        borderRadius: RADIUS.md,
-        padding: 12,
-        marginBottom: 16,
-    },
-    explainerTagRow: {
-        marginBottom: 4,
-    },
-    explainerTag: {
-        fontFamily: FAMILY.bold,
-        fontSize: 11,
-        color: "#30B0C7",
-        letterSpacing: 0.4,
-    },
-    explainerText: {
-        fontFamily: FAMILY.regular,
-        fontSize: 12,
-        color: "rgba(255, 255, 255, 0.8)",
-        lineHeight: 16,
-    },
-    inputSection: {
-        marginBottom: 20,
-    },
-    inputLabel: {
-        fontFamily: FAMILY.bold,
-        fontSize: 10,
-        letterSpacing: 0.6,
-        color: COLORS.textMuted,
-        marginBottom: 6,
-    },
-    textInput: {
-        backgroundColor: "rgba(255, 255, 255, 0.04)",
-        borderWidth: 1,
-        borderColor: "rgba(255, 255, 255, 0.12)",
-        borderRadius: RADIUS.md,
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        color: COLORS.text,
-        fontFamily: FAMILY.regular,
-        fontSize: 13,
-    },
-    confirmBtn: {
-        height: 48,
-        borderRadius: RADIUS.md,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        overflow: "hidden",
-        marginBottom: 10,
-    },
-    confirmBtnText: {
-        fontFamily: FAMILY.bold,
-        fontSize: 13,
-        letterSpacing: 0.6,
-        color: "#FFFFFF",
-    },
-    cancelBtn: {
-        alignItems: "center",
-        paddingVertical: 8,
-    },
-    cancelBtnText: {
-        fontFamily: FAMILY.medium,
-        fontSize: 11,
-        letterSpacing: 0.4,
-        color: COLORS.textMuted,
-    },
+const s = StyleSheet.create({
+    overlay: { flex: 1, backgroundColor: "#030509CF", alignItems: "center", justifyContent: "center", padding: 14 },
+    card: { width: "100%", maxWidth: 460, maxHeight: "90%", borderRadius: 26, overflow: "hidden", borderColor: "#37516B", borderWidth: 1 },
+    content: { padding: 18, gap: 10 },
+    row: { flexDirection: "row", alignItems: "center", gap: 8 },
+    title: { color: "#fff", fontFamily: FAMILY.accent2, fontSize: 32 },
+    copy: { color: "#BAC6D5", fontFamily: FAMILY.body, fontSize: 13, lineHeight: 19 },
+    caption: { fontFamily: FAMILY.monoBold, letterSpacing: 1, fontSize: 10, color: ice, marginTop: 6 },
+    label: { flex: 1, color: "#C7D1DE", fontFamily: FAMILY.bold, fontSize: 13 },
+    panel: { backgroundColor: "#080F1988", borderRadius: 16, paddingHorizontal: 12, marginTop: 4 },
+    step: { flexDirection: "row", alignItems: "center", minHeight: 50 },
+    rule: { height: 1, backgroundColor: "#FFFFFF15" },
+    value: { fontFamily: FAMILY.sans, fontSize: 14, color: "#fff", textAlign: "center", width: 100 },
+    icon: { width: 42, height: 42, alignItems: "center", justifyContent: "center" },
+    reasons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 8 },
+    chip: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 12, minHeight: 40, paddingHorizontal: 7, paddingVertical: 6, borderWidth: 1, borderColor: "#FFFFFF18", backgroundColor: "#FFFFFF06" },
+    reason: { width: "49%", justifyContent: "flex-start", paddingLeft: 10 },
+    chipText: { color: "#E4EAF2", fontFamily: FAMILY.sans, fontSize: 12 },
+    selected: { borderColor: "#7BC6FF", backgroundColor: "#28517B88" },
+    input: { borderRadius: 12, backgroundColor: "#080B11", color: "#fff", fontFamily: FAMILY.body, fontSize: 14, padding: 13, minHeight: 46 },
+    primary: { backgroundColor: ice, borderRadius: 15, padding: 16, alignItems: "center", marginTop: 4 },
+    action: { color: "#0A2139", fontFamily: FAMILY.bold, fontSize: 15, textAlign: "center" },
+    cancel: { minHeight: 42, justifyContent: "center" },
 });

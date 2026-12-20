@@ -1,3 +1,5 @@
+import RecoveryMap from "../components/RecoveryMap";
+import Disclosure from "../components/Disclosure";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
     View, Text, ScrollView, TouchableOpacity, StyleSheet,
@@ -331,7 +333,7 @@ function CategorizedPRCard({ record, weightUnit = "kg" }) {
 }
 
 /* ── TABS ─────────────────────────────────────────────────────── */
-const TABS = ["Performance", "Predictive", "Body Stats"];
+const TABS = ["Overview", "Trends", "Body", "Recovery"];
 const STAT_FIELDS = [
     { key: "weightKg", label: "Body Weight", unit: "kg", color: COLORS.accent },
     { key: "chest", label: "Chest", unit: "cm", color: "rgba(237, 234, 227, 0.4)" },
@@ -353,30 +355,26 @@ const PR_CATEGORIES = [
     { id: "timed", label: "TIMED" },
 ];
 
+function resolveTab(raw) {
+    if (Number.isInteger(raw)) return Math.min(TABS.length - 1, Math.max(0, raw));
+    if (/recovery/i.test(raw)) return 3;
+    if (/stat|physique|body/i.test(raw)) return 2;
+    if (/predict|intel|stall|trend/i.test(raw)) return 1;
+    return 0;
+}
+
 /* ── MAIN COMPONENT ────────────────────────────────────────────── */
 export default function ProgressScreen({ navigation, route }) {
     const insets = useSafeAreaInsets();
     const { showDialog } = useNotification();
-    const [tab, setTab] = useState(0); // 0 = Performance, 1 = Predictive Intel, 2 = Body Stats / Physique
+    const [tab, setTab] = useState(() => resolveTab(route?.params?.initialTab));
     const [weekOffset, setWeekOffset] = useState(0); // 0 = This Week, 1 = Last Week
     const [selectedExercise, setSelectedExercise] = useState("Barbell Bench Press");
     const [prFilter, setPRFilter] = useState("all");
 
     useEffect(() => {
         if (route?.params?.initialTab !== undefined) {
-            const raw = route.params.initialTab;
-            if (typeof raw === "number") {
-                setTab(Math.min(2, Math.max(0, raw)));
-            } else if (typeof raw === "string") {
-                const lower = raw.toLowerCase();
-                if (lower.includes("stat") || lower.includes("physique") || lower.includes("body")) {
-                    setTab(2);
-                } else if (lower.includes("predict") || lower.includes("intel") || lower.includes("stall")) {
-                    setTab(1);
-                } else {
-                    setTab(0);
-                }
-            }
+            setTab(resolveTab(route.params.initialTab));
         }
         if (route?.params?.selectedExercise) {
             setSelectedExercise(route.params.selectedExercise);
@@ -671,7 +669,7 @@ export default function ProgressScreen({ navigation, route }) {
                     >
                         <Ionicons name="chevron-back" size={20} color={COLORS.text} />
                     </TouchableOpacity>
-                    <Text style={styles.headerTitle}>ANALYTICS & PROGRESS</Text>
+                    <Text style={styles.headerTitle}>PROGRESS</Text>
                     {tab === 2 ? (
                         <Animated.View style={[styles.savedBadge, { opacity: flashAnim }]}>
                             <Text style={styles.savedText}>SAVED</Text>
@@ -686,6 +684,7 @@ export default function ProgressScreen({ navigation, route }) {
                     {TABS.map((t, i) => (
                         <TouchableOpacity
                             key={t}
+                            accessibilityRole="tab" accessibilityState={{ selected: tab === i }}
                             style={[styles.tab, tab === i && styles.tabActive]}
                             onPress={() => {
                                 if (tab === i) {
@@ -698,7 +697,7 @@ export default function ProgressScreen({ navigation, route }) {
                             }}
                             activeOpacity={0.7}
                         >
-                            <Text style={[styles.tabText, tab === i && styles.tabTextActive]}>
+                            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, tab === i && styles.tabTextActive]}>
                                 {t.toUpperCase()}
                             </Text>
                         </TouchableOpacity>
@@ -726,471 +725,10 @@ export default function ProgressScreen({ navigation, route }) {
                         overScrollMode="never"
                         contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}
                     >
-                        {/* ── 0. Active Adaptive Program & Versions ── */}
-                        {activeProgram && programPerformanceSummary && (
-                            <View style={{ marginTop: 14, marginBottom: 8 }}>
-                                <ProgramStatusCard
-                                    summary={programPerformanceSummary}
-                                    activeProgram={activeProgram}
-                                    style={{ marginHorizontal: 16 }}
-                                />
-                                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4, marginBottom: 10, paddingHorizontal: 16 }}>
-                                    <ProgramVersionBadge
-                                        activeProgram={activeProgram}
-                                        versions={programVersions}
-                                    />
-                                    <TouchableOpacity
-                                        onPress={handleResetProgram}
-                                        style={styles.resetProgramBtn}
-                                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                                    >
-                                        <Ionicons name="refresh-outline" size={11} color={COLORS.textMuted} style={{ marginRight: 4 }} />
-                                        <Text style={styles.resetProgramBtnText}>
-                                            RESET ROUTINE
-                                        </Text>
-                                    </TouchableOpacity>
-                                </View>
-                            </View>
-                        )}
-
-                        {/* ── Dynamic Weekly Training Distribution ── */}
-                        {weeklyDistribution && (
-                            <View style={{ marginBottom: 16 }}>
-                                <View style={[styles.sectionHeaderRow, { marginTop: 8 }]}>
-                                    <View style={styles.sectionTitleGroup}>
-                                        <Ionicons name="pie-chart-outline" size={15} color={COLORS.primary} />
-                                        <Text style={styles.sectionLabel}>WEEKLY TRAINING DISTRIBUTION</Text>
-                                    </View>
-                                    <View style={[styles.statusBadgeSmall, { backgroundColor: weeklyDistribution.isBalanced ? "rgba(48, 209, 88, 0.12)" : "rgba(255, 159, 10, 0.12)", borderColor: weeklyDistribution.isBalanced ? "rgba(48, 209, 88, 0.3)" : "rgba(255, 159, 10, 0.3)" }]}>
-                                        <Text style={[styles.statusBadgeSmallText, { color: weeklyDistribution.isBalanced ? "#30D158" : "#FF9F0A" }]}>
-                                            {weeklyDistribution.isBalanced ? "SPLIT BALANCED" : "DISTRIBUTION DELTA"}
-                                        </Text>
-                                    </View>
-                                </View>
-
-                                <View style={styles.card}>
-                                    <LinearGradient
-                                        colors={GRADIENTS.subtleCard}
-                                        start={{ x: 0, y: 0 }}
-                                        end={{ x: 0, y: 1 }}
-                                        style={StyleSheet.absoluteFill}
-                                        pointerEvents="none"
-                                    />
-                                    <View style={styles.distGrid}>
-                                        {(weeklyDistribution.muscleGroups || weeklyDistribution.distribution || []).map((mg) => {
-                                            const muscleName = (mg.muscle || mg.muscleGroup || "").toUpperCase();
-                                            const actual = mg.actualFreq ?? mg.actualFrequency ?? 0;
-                                            const expected = mg.expectedFreq ?? mg.expectedFrequency ?? 0;
-                                            const isMet = actual >= expected && expected > 0;
-                                            const isUnstimulated = actual === 0 && expected > 0;
-                                            const fillPct = Math.min(100, (actual / (expected || 1)) * 100);
-
-                                            return (
-                                                <View key={muscleName} style={styles.distCell}>
-                                                    <Text style={styles.distMuscleText} numberOfLines={1}>{muscleName}</Text>
-                                                    <View style={styles.distBarRow}>
-                                                        <Text style={[styles.distFreqVal, { color: isMet ? "#30D158" : isUnstimulated ? "#FF453A" : "#FF9F0A" }]}>
-                                                            {actual}
-                                                        </Text>
-                                                        <Text style={styles.distExpectedText}>/ {expected}x</Text>
-                                                    </View>
-                                                    <View style={styles.distMiniTrack}>
-                                                        <View
-                                                            style={[
-                                                                styles.distMiniFill,
-                                                                {
-                                                                    width: `${fillPct}%`,
-                                                                    backgroundColor: isMet ? "#30D158" : isUnstimulated ? "#FF453A" : "#FF9F0A"
-                                                                }
-                                                            ]}
-                                                        />
-                                                    </View>
-                                                </View>
-                                            );
-                                        })}
-                                    </View>
-
-                                    {(weeklyDistribution.consecutiveTrainingDays >= 5 || weeklyDistribution.maxConsecutiveTrainingDays >= 5) && (
-                                        <View style={styles.consecutiveWarningBox}>
-                                            <Ionicons name="warning-outline" size={13} color="#FF9F0A" style={{ marginRight: 6 }} />
-                                            <Text style={styles.consecutiveWarningText}>
-                                                {weeklyDistribution.consecutiveTrainingDays || weeklyDistribution.maxConsecutiveTrainingDays} consecutive training days detected. Ensure recovery protocols are observed.
-                                            </Text>
-                                        </View>
-                                    )}
-                                </View>
-                            </View>
-                        )}
-
-                        {/* ── Multi-Dimensional Longitudinal Profile ── */}
-                        {longTermProfile && (
-                            <View style={{ marginBottom: 16 }}>
-                                <View style={[styles.sectionHeaderRow, { marginTop: 8 }]}>
-                                    <View style={styles.sectionTitleGroup}>
-                                        <Ionicons name="finger-print-outline" size={15} color={COLORS.primary} />
-                                        <Text style={styles.sectionLabel}>LONG-TERM ATHLETE PROFILE</Text>
-                                    </View>
-                                </View>
-
-                                <View style={styles.card}>
-                                    <LinearGradient
-                                        colors={GRADIENTS.subtleCard}
-                                        start={{ x: 0, y: 0 }}
-                                        end={{ x: 0, y: 1 }}
-                                        style={StyleSheet.absoluteFill}
-                                        pointerEvents="none"
-                                    />
-                                    <View style={styles.loadGrid}>
-                                        <View style={styles.loadGridCol}>
-                                            <View style={styles.metricValBox}>
-                                                <Text style={styles.loadGridVal} numberOfLines={1} adjustsFontSizeToFit>
-                                                    {(longTermProfile.volumeResponseTier || "OPTIMAL").replace(/\s*RESPONSE/i, "").trim()}
-                                                </Text>
-                                            </View>
-                                            <Text style={styles.loadGridLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                                                VOLUME RESPONSE
-                                            </Text>
-                                            <Text style={styles.profileSubMini} numberOfLines={1}>{longTermProfile.meanWeeklySets ?? 0} sets/wk</Text>
-                                        </View>
-                                        <View style={styles.profileMetricDivider} />
-                                        <View style={styles.loadGridCol}>
-                                            <View style={styles.metricValBox}>
-                                                <Text style={[styles.loadGridVal, { color: "#30D158" }]} numberOfLines={1}>
-                                                    {longTermProfile.progressionRatePercent ?? 0}%
-                                                </Text>
-                                            </View>
-                                            <Text style={styles.loadGridLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                                                PROGRESSION RATE
-                                            </Text>
-                                            <Text style={styles.profileSubMini} numberOfLines={1}>Across load types</Text>
-                                        </View>
-                                        <View style={styles.profileMetricDivider} />
-                                        <View style={styles.loadGridCol}>
-                                            <View style={styles.metricValBox}>
-                                                <Text style={styles.loadGridVal} numberOfLines={1} adjustsFontSizeToFit>
-                                                    {longTermProfile.consistencyTier || "HIGH"}
-                                                </Text>
-                                            </View>
-                                            <Text style={styles.loadGridLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                                                CONSISTENCY
-                                            </Text>
-                                            <Text style={styles.profileSubMini} numberOfLines={1}>{longTermProfile.meanWeeklyWorkouts ?? 0} workouts/wk</Text>
-                                        </View>
-                                    </View>
-
-                                    <View style={styles.profileDivider} />
-
-                                    {/* Load Type Rates */}
-                                    <Text style={styles.profileSectionTitle}>PROGRESSION BY LOAD TAXONOMY</Text>
-                                    <View style={styles.taxonomyRatesGrid}>
-                                        {Object.entries(longTermProfile.loadTypeProgressionRates || {}).map(([type, stats]) => (
-                                            <View key={type} style={styles.taxRateItem}>
-                                                <LinearGradient
-                                                    colors={GRADIENTS.subtleCard}
-                                                    start={{ x: 0, y: 0 }}
-                                                    end={{ x: 0, y: 1 }}
-                                                    style={StyleSheet.absoluteFill}
-                                                    pointerEvents="none"
-                                                />
-                                                <Text style={styles.taxRateLabel} numberOfLines={1} adjustsFontSizeToFit>
-                                                    {type.replace(/_/g, " ").toUpperCase()}
-                                                </Text>
-                                                <View style={styles.taxRateValRow}>
-                                                    <Text style={[styles.taxRateVal, stats.rate > 0 && { color: "#30D158" }]}>
-                                                        {stats.rate > 0 ? `+${stats.rate}%` : `${stats.rate}%`}
-                                                    </Text>
-                                                    <Text style={styles.taxRateCount}>({stats.count})</Text>
-                                                </View>
-                                            </View>
-                                        ))}
-                                    </View>
-                                </View>
-                            </View>
-                        )}
-
-                        {/* ── 1. Athlete Insights ── */}
-                        <View style={styles.sectionHeader}>
-                            <View style={styles.sectionTitleGroup}>
-                                <Ionicons name="stats-chart" size={14} color={COLORS.primary} />
-                                <Text style={styles.sectionLabel}>ATHLETE INSIGHTS</Text>
-                            </View>
-                        </View>
-
-                        <View style={styles.insightsWrap}>
-                            {progressInsights.map((ins) => {
-                                const insColor =
-                                    ins.type === "strength" ? "#30D158" :
-                                    ins.type === "consistency" ? "#38BDF8" :
-                                    ins.type === "bodyweight" ? "#FF9F0A" :
-                                    ins.type === "volume" ? COLORS.primary : "#EDEAE3";
-                                const insIcon =
-                                    ins.type === "strength" ? "trending-up" :
-                                    ins.type === "consistency" ? "calendar" :
-                                    ins.type === "bodyweight" ? "body" :
-                                    ins.type === "volume" ? "barbell" : "information-circle";
-
-                                return (
-                                    <View key={ins.id} style={styles.insightCard}>
-                                        <LinearGradient
-                                            colors={[`${insColor}15`, "transparent"]}
-                                            start={{ x: 0, y: 0 }}
-                                            end={{ x: 0.8, y: 1 }}
-                                            style={StyleSheet.absoluteFill}
-                                            pointerEvents="none"
-                                        />
-                                        <View style={styles.insightHeaderRow}>
-                                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
-                                                <View style={[styles.insightIconBox, { backgroundColor: `${insColor}20` }]}>
-                                                    <Ionicons name={insIcon} size={12} color={insColor} />
-                                                </View>
-                                                <Text style={styles.insightTitle}>{ins.title}</Text>
-                                            </View>
-                                            {ins.badge && (
-                                                <View style={[styles.insightBadge, { borderColor: `${insColor}40`, backgroundColor: `${insColor}15` }]}>
-                                                    <Text style={[styles.insightBadgeText, { color: insColor }]}>{ins.badge}</Text>
-                                                </View>
-                                            )}
-                                        </View>
-                                        <Text style={styles.insightMsg}>{ins.message}</Text>
-                                    </View>
-                                );
-                            })}
-                        </View>
-
-                        {/* ── 2. Training Load & Stress Monitoring ── */}
-                        <View style={[styles.sectionHeaderRow, { marginTop: 24 }]}>
-                            <View style={styles.sectionTitleGroup}>
-                                <Ionicons name="pulse" size={15} color={COLORS.primary} />
-                                <Text style={styles.sectionLabel}>TRAINING LOAD & STRESS MONITORING</Text>
-                            </View>
-                            <View style={[styles.statusBadgeSmall, { backgroundColor: `${trainingLoad.trendColor}1A`, borderColor: `${trainingLoad.trendColor}40` }]}>
-                                <Text style={[styles.statusBadgeSmallText, { color: trainingLoad.trendColor }]}>{trainingLoad.trendLabel.toUpperCase()}</Text>
-                            </View>
-                        </View>
-
-                        <View style={styles.card}>
-                            <LinearGradient
-                                colors={GRADIENTS.subtleCard}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 0, y: 1 }}
-                                style={StyleSheet.absoluteFill}
-                                pointerEvents="none"
-                            />
-                            <View style={styles.loadHeaderRow}>
-                                <View style={styles.loadRatioContainer}>
-                                    <Text style={styles.loadSubLabel}>A:C WORKLOAD RATIO</Text>
-                                    <View style={styles.loadRatioValueRow}>
-                                        <Text style={styles.loadRatioValue}>
-                                            {trainingLoad.workloadRatio.toFixed(2)}
-                                        </Text>
-                                        <Text style={styles.loadRatioUnit}>x</Text>
-                                        <View style={[styles.loadRatioPill, { backgroundColor: `${trainingLoad.trendColor}18`, borderColor: `${trainingLoad.trendColor}40` }]}>
-                                            <View style={[styles.loadRatioDot, { backgroundColor: trainingLoad.trendColor }]} />
-                                            <Text style={[styles.loadRatioPillText, { color: trainingLoad.trendColor }]}>
-                                                {trainingLoad.workloadRatio >= 0.8 && trainingLoad.workloadRatio <= 1.3
-                                                    ? "SWEET SPOT"
-                                                    : trainingLoad.workloadRatio < 0.8
-                                                    ? "DELOAD"
-                                                    : "HIGH LOAD"}
-                                            </Text>
-                                        </View>
-                                    </View>
-                                    <Text style={styles.loadRatioTarget}>Optimal sweet spot: 0.80–1.30x</Text>
-                                </View>
-
-                                <View style={styles.loadHeaderBadgeBox}>
-                                    <View style={styles.loadHeaderBadgeRow}>
-                                        <Ionicons name="barbell-outline" size={13} color={COLORS.primary} />
-                                        <Text style={styles.loadHeaderBadgeSets}>
-                                            {trainingLoad.currentWeekSets} <Text style={styles.loadHeaderBadgeSetsSub}>SETS</Text>
-                                        </Text>
-                                    </View>
-                                    <Text style={styles.loadHeaderBadgeRange}>7-DAY VOLUME</Text>
-                                </View>
-                            </View>
-
-                            {/* Discrete 3-Tile Telemetry Row */}
-                            <View style={styles.loadTilesRow}>
-                                <View style={styles.loadTile}>
-                                    <Text style={styles.loadTileLabel} numberOfLines={1}>CURRENT (7D)</Text>
-                                    <View style={styles.loadTileValBox}>
-                                        <Text style={styles.loadTileVal} numberOfLines={1} adjustsFontSizeToFit>
-                                            {trainingLoad.currentWeekTonnageKg > 0 ? trainingLoad.currentWeekTonnageKg.toLocaleString() : "—"}{" "}
-                                            <Text style={styles.loadTileUnit}>kg</Text>
-                                        </Text>
-                                    </View>
-                                    <Text style={styles.loadTileSub} numberOfLines={1}>Acute tonnage</Text>
-                                </View>
-
-                                <View style={styles.loadTile}>
-                                    <Text style={styles.loadTileLabel} numberOfLines={1}>4-WK BASELINE</Text>
-                                    <View style={styles.loadTileValBox}>
-                                        <Text style={styles.loadTileVal} numberOfLines={1} adjustsFontSizeToFit>
-                                            {trainingLoad.chronicBaselineTonnageKg > 0 ? trainingLoad.chronicBaselineTonnageKg.toLocaleString() : "—"}{" "}
-                                            <Text style={styles.loadTileUnit}>kg</Text>
-                                        </Text>
-                                    </View>
-                                    <Text style={styles.loadTileSub} numberOfLines={1}>Chronic tonnage</Text>
-                                </View>
-
-                                <View style={styles.loadTile}>
-                                    <Text style={styles.loadTileLabel} numberOfLines={1}>STIMULUS DELTA</Text>
-                                    <View style={styles.loadTileValBox}>
-                                        <Text style={[styles.loadTileVal, { color: trainingLoad.trendColor }]} numberOfLines={1} adjustsFontSizeToFit>
-                                            {trainingLoad.workloadRatio > 1 ? `+${Math.round((trainingLoad.workloadRatio - 1) * 100)}%` : trainingLoad.workloadRatio < 1 ? `-${Math.round((1 - trainingLoad.workloadRatio) * 100)}%` : "0%"}
-                                        </Text>
-                                    </View>
-                                    <Text style={styles.loadTileSub} numberOfLines={1}>vs baseline</Text>
-                                </View>
-                            </View>
-
-                            <View style={styles.loadSummaryBox}>
-                                <Ionicons name="information-circle-outline" size={14} color={COLORS.textMuted} />
-                                <Text style={styles.loadSummaryText}>{trainingLoad.summaryMessage}</Text>
-                            </View>
-
-                            {/* Deload / Fatigue Advisory Box (rendered when active deload is advised) */}
-                            {deloadRecommendation.status !== "NORMAL" && (
-                                <View style={[styles.deloadAlertBox, { borderColor: `${deloadRecommendation.color}40`, backgroundColor: `${deloadRecommendation.color}10`, marginTop: 10 }]}>
-                                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 }}>
-                                        <Ionicons name="alert-circle" size={14} color={deloadRecommendation.color} />
-                                        <Text style={[styles.deloadAlertTitle, { color: deloadRecommendation.color }]}>
-                                            {deloadRecommendation.label.toUpperCase()} ADVISORY
-                                        </Text>
-                                    </View>
-                                    <Text style={styles.deloadAlertReason}>{deloadRecommendation.reason}</Text>
-                                    {deloadRecommendation.observations.length > 0 && (
-                                        <View style={{ marginTop: 6, gap: 2 }}>
-                                            {deloadRecommendation.observations.map((obs, idx) => (
-                                                <Text key={idx} style={styles.deloadObsBullet}>• {obs}</Text>
-                                            ))}
-                                        </View>
-                                    )}
-                                </View>
-                            )}
-                        </View>
-
-                        {/* ── 3. Plateau & Stall Registry ── */}
-                        <View style={[styles.sectionHeaderRow, { marginTop: 24 }]}>
-                            <View style={styles.sectionTitleGroup}>
-                                <Ionicons name="shield-checkmark" size={15} color={stallRegistry.length > 0 ? COLORS.primary : "#30D158"} />
-                                <Text style={styles.sectionLabel}>PLATEAU & STALL REGISTRY</Text>
-                            </View>
-                            <View style={[styles.statusBadgeSmall, { backgroundColor: stallRegistry.length > 0 ? "rgba(227, 30, 36, 0.12)" : "rgba(48, 209, 88, 0.12)", borderColor: stallRegistry.length > 0 ? "rgba(227, 30, 36, 0.3)" : "rgba(48, 209, 88, 0.3)" }]}>
-                                <Text style={[styles.statusBadgeSmallText, { color: stallRegistry.length > 0 ? COLORS.primary : "#30D158" }]}>
-                                    {stallRegistry.length > 0 ? `${stallRegistry.length} STALLED` : "ALL PROGRESSING"}
-                                </Text>
-                            </View>
-                        </View>
-
-                        {stallRegistry.length === 0 ? (
-                            <View style={styles.card}>
-                                <View style={styles.stallNominalRow}>
-                                    <View style={styles.stallNominalIconBox}>
-                                        <Ionicons name="shield-checkmark" size={20} color="#30D158" />
-                                    </View>
-                                    <View style={{ flex: 1 }}>
-                                        <Text style={styles.stallNominalTitle}>ALL MOVEMENTS PROGRESSING NORMALLY</Text>
-                                        <Text style={styles.stallNominalSub}>
-                                            No 3-session plateaus detected. All tracked compound and accessory lifts are maintaining positive or stable performance.
-                                        </Text>
-                                    </View>
-                                </View>
-                            </View>
-                        ) : (
-                            <View style={{ marginHorizontal: 16, gap: 10 }}>
-                                {stallRegistry.map((item, idx) => (
-                                    <View key={item.name || idx} style={styles.stallCard}>
-                                        <View style={styles.stallCardHeader}>
-                                            <View style={{ flex: 1 }}>
-                                                <Text style={styles.stallCardExName}>{item.name.toUpperCase()}</Text>
-                                                <Text style={styles.stallCardMeta}>
-                                                    Stalled at {item.currentBestWeight} kg × {item.currentBestReps} reps
-                                                </Text>
-                                            </View>
-                                            <View style={styles.stallBadge}>
-                                                <Text style={styles.stallBadgeText}>3 CONSECUTIVE SESSIONS</Text>
-                                            </View>
-                                        </View>
-                                        <Text style={styles.stallCardDesc}>{item.description}</Text>
-                                        <View style={styles.stallActionBox}>
-                                            <Ionicons name="bulb-outline" size={13} color="#FF9500" />
-                                            <Text style={styles.stallActionText}>
-                                                Adjustment: Consider micro-loading (+1kg), changing rep targets, or a brief 10% volume deload.
-                                            </Text>
-                                        </View>
-                                    </View>
-                                ))}
-                            </View>
-                        )}
-
-                        {/* ── 4. Athlete Macro Progression Profile ── */}
-                        <View style={[styles.sectionHeaderRow, { marginTop: 24 }]}>
-                            <View style={styles.sectionTitleGroup}>
-                                <Ionicons name="stats-chart" size={15} color={COLORS.primary} />
-                                <Text style={styles.sectionLabel}>ATHLETE PROGRESSION PROFILE</Text>
-                            </View>
-                        </View>
-
-                        <View style={styles.card}>
-                            <LinearGradient
-                                colors={GRADIENTS.subtleCard}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 0, y: 1 }}
-                                style={StyleSheet.absoluteFill}
-                                pointerEvents="none"
-                            />
-                            {athleteProfile.hasSufficientData ? (
-                                <View>
-                                    <Text style={styles.profileSectionTitle}>TOP PROGRESSING MOVEMENTS</Text>
-                                    {athleteProfile.fastestProgressing.length > 0 ? (
-                                        athleteProfile.fastestProgressing.map((p, idx) => (
-                                            <View key={p.name || idx} style={[styles.progProfileRow, idx < athleteProfile.fastestProgressing.length - 1 && styles.progProfileBorder]}>
-                                                <View style={{ flex: 1 }}>
-                                                    <Text style={styles.progProfileExName} numberOfLines={1}>{p.name}</Text>
-                                                    <Text style={styles.progProfileSub}>+{p.weightDelta} kg overall increase</Text>
-                                                </View>
-                                                <View style={styles.gainPill}>
-                                                    <Text style={styles.gainPillText}>+{p.percentGain}%</Text>
-                                                </View>
-                                            </View>
-                                        ))
-                                    ) : (
-                                        <Text style={styles.profileEmptySub}>Continue lifting to compute multi-session progression velocity.</Text>
-                                    )}
-
-                                    <View style={styles.profileDivider} />
-
-                                    <Text style={styles.profileSectionTitle}>CONSISTENCY MATRIX</Text>
-                                    <View style={styles.consistencyRow}>
-                                        {athleteProfile.consistentWeekdays.length > 0 ? (
-                                            athleteProfile.consistentWeekdays.map((d) => (
-                                                <View key={d.day} style={styles.weekdayChip}>
-                                                    <Text style={styles.weekdayName}>{d.day.slice(0, 3).toUpperCase()}</Text>
-                                                    <Text style={styles.weekdayCount}>{d.count} session{d.count > 1 ? "s" : ""}</Text>
-                                                </View>
-                                            ))
-                                        ) : (
-                                            <Text style={styles.profileEmptySub}>Log workouts across days of the week to reveal consistency trends.</Text>
-                                        )}
-                                    </View>
-                                </View>
-                            ) : (
-                                <View style={styles.profileEmptyWrap}>
-                                    <Ionicons name="barbell-outline" size={22} color={COLORS.textMuted} style={{ marginBottom: 6 }} />
-                                    <Text style={styles.profileEmptyTitle}>Building Longitudinal Profile</Text>
-                                    <Text style={styles.profileEmptySub}>
-                                        Complete 2 or more workouts to reveal macro progression velocity, fastest progressing lifts, and weekly training distribution.
-                                    </Text>
-                                </View>
-                            )}
-                        </View>
-
-                        {/* ── 5. Weekly Training Summary Card ── */}
                         <View style={[styles.sectionHeaderRow, { marginTop: 24 }]}>
                             <View style={styles.sectionTitleGroup}>
                                 <Ionicons name="calendar-outline" size={15} color={COLORS.primary} />
-                                <Text style={styles.sectionLabel}>WEEKLY TRAINING SUMMARY</Text>
+                                <Text style={styles.sectionLabel}>TRAINING</Text>
                             </View>
                             <View style={styles.weekToggleContainer}>
                                 <TouchableOpacity
@@ -1264,139 +802,584 @@ export default function ProgressScreen({ navigation, route }) {
                             <Text style={styles.volumeDisclaimer}>*Volume tonnage applies strictly to Free-Weight & Machine movements.</Text>
                         </View>
 
-                        {/* ── 3. Muscle Group Volume Breakdown (11 Muscle Groups) ── */}
-                        <View style={[styles.sectionHeaderRow, { marginTop: 24 }]}>
-                            <View style={styles.sectionTitleGroup}>
-                                <Ionicons name="barbell-outline" size={15} color={COLORS.primary} />
-                                <Text style={styles.sectionLabel}>WEEKLY MUSCLE GROUP VOLUME</Text>
-                            </View>
-                            <View style={styles.infoPill}>
-                                <Text style={styles.infoPillText}>10–20 Sets Ref Range</Text>
-                            </View>
-                        </View>
-
-                        <View style={[styles.card, { paddingVertical: 14 }]}>
-                            <Text style={styles.hypertrophyNotice}>
-                                Hypertrophy guidelines (10–20 working sets/week) serve as an informational reference range.
-                            </Text>
-
-                            {weeklyMuscleVolumes.map((item, idx) => {
-                                const count = item.workingSets;
-                                const maxRef = 20;
-                                const pct = Math.min(100, Math.round((count / maxRef) * 100));
-                                const inRange = count >= 10 && count <= 20;
-                                const aboveRange = count > 20;
-
-                                const barColor = inRange ? "#30D158" : aboveRange ? "#FF9F0A" : count > 0 ? COLORS.primary : COLORS.border;
-
-                                return (
-                                    <View key={item.muscleGroup} style={[styles.muscleVolRow, idx < weeklyMuscleVolumes.length - 1 && styles.muscleVolRowBorder]}>
-                                        <View style={styles.muscleVolNameWrap}>
-                                            <Text style={styles.muscleVolName}>{item.muscleGroup}</Text>
-                                            <Text style={styles.muscleVolCount}>
-                                                {count} <Text style={{ color: COLORS.textMuted, fontSize: 11 }}>sets</Text>
+                        <Disclosure title="Strength by exercise" icon="trending-up-outline" defaultOpen={!!route?.params?.selectedExercise}>
+                            {/* Exercise Picker Horizontal Scroll */}
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.exercisePickerScroll}>
+                                {allExercisesList.map((exName) => {
+                                    const isSelected = selectedExercise === exName;
+                                    return (
+                                        <TouchableOpacity
+                                            key={exName}
+                                            style={[styles.exPickerPill, isSelected && styles.exPickerPillActive]}
+                                            onPress={() => {
+                                                Haptics.selectionAsync();
+                                                setSelectedExercise(exName);
+                                            }}
+                                            activeOpacity={0.75}
+                                        >
+                                            <Text style={[styles.exPickerPillText, isSelected && styles.exPickerPillTextActive]}>
+                                                {exName}
                                             </Text>
-                                        </View>
-                                        <View style={styles.muscleVolTrack}>
-                                            <View style={[styles.muscleVolFill, { width: `${pct}%`, backgroundColor: barColor }]} />
-                                            {/* Reference marker at 10 sets (50%) */}
-                                            <View style={styles.muscleVolMarker} />
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </ScrollView>
+
+                            {/* Progression Chart Card */}
+                            <View style={styles.card}>
+                                <View style={styles.progCardHeader}>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={styles.progExName}>{selectedExercise.toUpperCase()}</Text>
+                                        <View style={styles.progBadgeRow}>
+                                            <View style={styles.progCategoryBadge}>
+                                                <Text style={styles.progCategoryBadgeText}>
+                                                    {getExerciseLoadCategory(selectedExercise).toUpperCase().replace("_", " ")}
+                                                </Text>
+                                            </View>
+                                            <Text style={styles.progMuscleGroupText}>{getExerciseMuscleGroup(selectedExercise)}</Text>
                                         </View>
                                     </View>
-                                );
-                            })}
-                        </View>
+                                </View>
 
-                        {/* ── 4. Strength Progression Explorer ── */}
-                        <View style={[styles.sectionHeaderRow, { marginTop: 24 }]}>
-                            <View style={styles.sectionTitleGroup}>
-                                <Ionicons name="trending-up" size={15} color={COLORS.primary} />
-                                <Text style={styles.sectionLabel}>STRENGTH PROGRESSION CURVE</Text>
+                                <ProgressionCurveChart data={progressionData} weightUnit={settings.weightUnit} />
                             </View>
-                        </View>
-
-                        {/* Exercise Picker Horizontal Scroll */}
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.exercisePickerScroll}>
-                            {allExercisesList.map((exName) => {
-                                const isSelected = selectedExercise === exName;
-                                return (
+                        </Disclosure>
+                        <Disclosure title="Personal records" icon="trophy-outline" defaultOpen={!!route?.params?.prFilter}>
+                            {/* PR Category Filter Pills */}
+                            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.prFilterScroll}>
+                                {PR_CATEGORIES.map((cat) => (
                                     <TouchableOpacity
-                                        key={exName}
-                                        style={[styles.exPickerPill, isSelected && styles.exPickerPillActive]}
+                                        key={cat.id}
+                                        style={[styles.prFilterPill, prFilter === cat.id && styles.prFilterPillActive]}
                                         onPress={() => {
                                             Haptics.selectionAsync();
-                                            setSelectedExercise(exName);
+                                            setPRFilter(cat.id);
                                         }}
                                         activeOpacity={0.75}
                                     >
-                                        <Text style={[styles.exPickerPillText, isSelected && styles.exPickerPillTextActive]}>
-                                            {exName}
+                                        <Text style={[styles.prFilterPillText, prFilter === cat.id && styles.prFilterPillTextActive]}>
+                                            {cat.label}
                                         </Text>
                                     </TouchableOpacity>
-                                );
-                            })}
-                        </ScrollView>
+                                ))}
+                            </ScrollView>
 
-                        {/* Progression Chart Card */}
-                        <View style={styles.card}>
-                            <View style={styles.progCardHeader}>
-                                <View style={{ flex: 1 }}>
-                                    <Text style={styles.progExName}>{selectedExercise.toUpperCase()}</Text>
-                                    <View style={styles.progBadgeRow}>
-                                        <View style={styles.progCategoryBadge}>
-                                            <Text style={styles.progCategoryBadgeText}>
-                                                {getExerciseLoadCategory(selectedExercise).toUpperCase().replace("_", " ")}
-                                            </Text>
-                                        </View>
-                                        <Text style={styles.progMuscleGroupText}>{getExerciseMuscleGroup(selectedExercise)}</Text>
-                                    </View>
+                            {categorizedPRs.length === 0 ? (
+                                <View style={styles.emptyPRCard}>
+                                    <Ionicons name="trophy-outline" size={28} color={COLORS.textMuted} style={{ marginBottom: 8 }} />
+                                    <Text style={styles.emptyTitle}>No Categorized Records Yet</Text>
+                                    <Text style={styles.emptySub}>Log workout performances to establish baseline records.</Text>
+                                </View>
+                            ) : (
+                                <View style={styles.prListWrap}>
+                                    {categorizedPRs.map((record, i) => (
+                                        <CategorizedPRCard key={`${record.exerciseName}_${i}`} record={record} weightUnit={settings.weightUnit} />
+                                    ))}
+                                </View>
+                            )}
+                        </Disclosure>
+                        <Disclosure title="Training volume" icon="bar-chart-outline">
+                            <View style={[styles.sectionHeaderRow, { marginTop: 24 }]}>
+                                <View style={styles.sectionTitleGroup}>
+                                    <Ionicons name="barbell-outline" size={15} color={COLORS.primary} />
+                                    <Text style={styles.sectionLabel}>WEEKLY MUSCLE GROUP VOLUME</Text>
+                                </View>
+                                <View style={styles.infoPill}>
+                                    <Text style={styles.infoPillText}>10–20 Sets Ref Range</Text>
                                 </View>
                             </View>
 
-                            <ProgressionCurveChart data={progressionData} weightUnit={settings.weightUnit} />
-                        </View>
+                            <View style={[styles.card, { paddingVertical: 14 }]}>
+                                <Text style={styles.hypertrophyNotice}>
+                                    Hypertrophy guidelines (10–20 working sets/week) serve as an informational reference range.
+                                </Text>
 
-                        {/* ── 5. Categorized PR Registry ── */}
-                        <View style={[styles.sectionHeaderRow, { marginTop: 24 }]}>
-                            <View style={styles.sectionTitleGroup}>
-                                <Ionicons name="trophy-outline" size={15} color={COLORS.primary} />
-                                <Text style={styles.sectionLabel}>ALL-TIME PERSONAL RECORDS</Text>
+                                {weeklyMuscleVolumes.map((item, idx) => {
+                                    const count = item.workingSets;
+                                    const maxRef = 20;
+                                    const pct = Math.min(100, Math.round((count / maxRef) * 100));
+                                    const inRange = count >= 10 && count <= 20;
+                                    const aboveRange = count > 20;
+
+                                    const barColor = inRange ? "#30D158" : aboveRange ? "#FF9F0A" : count > 0 ? COLORS.primary : COLORS.border;
+
+                                    return (
+                                        <View key={item.muscleGroup} style={[styles.muscleVolRow, idx < weeklyMuscleVolumes.length - 1 && styles.muscleVolRowBorder]}>
+                                            <View style={styles.muscleVolNameWrap}>
+                                                <Text style={styles.muscleVolName}>{item.muscleGroup}</Text>
+                                                <Text style={styles.muscleVolCount}>
+                                                    {count} <Text style={{ color: COLORS.textMuted, fontSize: 11 }}>sets</Text>
+                                                </Text>
+                                            </View>
+                                            <View style={styles.muscleVolTrack}>
+                                                <View style={[styles.muscleVolFill, { width: `${pct}%`, backgroundColor: barColor }]} />
+                                                {/* Reference marker at 10 sets (50%) */}
+                                                <View style={styles.muscleVolMarker} />
+                                            </View>
+                                        </View>
+                                    );
+                                })}
                             </View>
-                        </View>
 
-                        {/* PR Category Filter Pills */}
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.prFilterScroll}>
-                            {PR_CATEGORIES.map((cat) => (
-                                <TouchableOpacity
-                                    key={cat.id}
-                                    style={[styles.prFilterPill, prFilter === cat.id && styles.prFilterPillActive]}
-                                    onPress={() => {
-                                        Haptics.selectionAsync();
-                                        setPRFilter(cat.id);
-                                    }}
-                                    activeOpacity={0.75}
-                                >
-                                    <Text style={[styles.prFilterPillText, prFilter === cat.id && styles.prFilterPillTextActive]}>
-                                        {cat.label}
+                            {weeklyDistribution && (
+                                <View style={{ marginBottom: 16 }}>
+                                    <View style={[styles.sectionHeaderRow, { marginTop: 8 }]}>
+                                        <View style={styles.sectionTitleGroup}>
+                                            <Ionicons name="pie-chart-outline" size={15} color={COLORS.primary} />
+                                            <Text style={styles.sectionLabel}>WEEKLY TRAINING DISTRIBUTION</Text>
+                                        </View>
+                                        <View style={[styles.statusBadgeSmall, { backgroundColor: weeklyDistribution.isBalanced ? "rgba(48, 209, 88, 0.12)" : "rgba(255, 159, 10, 0.12)", borderColor: weeklyDistribution.isBalanced ? "rgba(48, 209, 88, 0.3)" : "rgba(255, 159, 10, 0.3)" }]}>
+                                            <Text style={[styles.statusBadgeSmallText, { color: weeklyDistribution.isBalanced ? "#30D158" : "#FF9F0A" }]}>
+                                                {weeklyDistribution.isBalanced ? "SPLIT BALANCED" : "DISTRIBUTION DELTA"}
+                                            </Text>
+                                        </View>
+                                    </View>
+
+                                    <View style={styles.card}>
+                                        <LinearGradient
+                                            colors={GRADIENTS.subtleCard}
+                                            start={{ x: 0, y: 0 }}
+                                            end={{ x: 0, y: 1 }}
+                                            style={StyleSheet.absoluteFill}
+                                            pointerEvents="none"
+                                        />
+                                        <View style={styles.distGrid}>
+                                            {(weeklyDistribution.muscleGroups || weeklyDistribution.distribution || []).map((mg) => {
+                                                const muscleName = (mg.muscle || mg.muscleGroup || "").toUpperCase();
+                                                const actual = mg.actualFreq ?? mg.actualFrequency ?? 0;
+                                                const expected = mg.expectedFreq ?? mg.expectedFrequency ?? 0;
+                                                const isMet = actual >= expected && expected > 0;
+                                                const isUnstimulated = actual === 0 && expected > 0;
+                                                const fillPct = Math.min(100, (actual / (expected || 1)) * 100);
+
+                                                return (
+                                                    <View key={muscleName} style={styles.distCell}>
+                                                        <Text style={styles.distMuscleText} numberOfLines={1}>{muscleName}</Text>
+                                                        <View style={styles.distBarRow}>
+                                                            <Text style={[styles.distFreqVal, { color: isMet ? "#30D158" : isUnstimulated ? "#FF453A" : "#FF9F0A" }]}>
+                                                                {actual}
+                                                            </Text>
+                                                            <Text style={styles.distExpectedText}>/ {expected}x</Text>
+                                                        </View>
+                                                        <View style={styles.distMiniTrack}>
+                                                            <View
+                                                                style={[
+                                                                    styles.distMiniFill,
+                                                                    {
+                                                                        width: `${fillPct}%`,
+                                                                        backgroundColor: isMet ? "#30D158" : isUnstimulated ? "#FF453A" : "#FF9F0A"
+                                                                    }
+                                                                ]}
+                                                            />
+                                                        </View>
+                                                    </View>
+                                                );
+                                            })}
+                                        </View>
+
+                                        {(weeklyDistribution.consecutiveTrainingDays >= 5 || weeklyDistribution.maxConsecutiveTrainingDays >= 5) && (
+                                            <View style={styles.consecutiveWarningBox}>
+                                                <Ionicons name="warning-outline" size={13} color="#FF9F0A" style={{ marginRight: 6 }} />
+                                                <Text style={styles.consecutiveWarningText}>
+                                                    {weeklyDistribution.consecutiveTrainingDays || weeklyDistribution.maxConsecutiveTrainingDays} consecutive training days detected. Ensure recovery protocols are observed.
+                                                </Text>
+                                            </View>
+                                        )}
+                                    </View>
+                                </View>
+                            )}
+                        </Disclosure>
+                        <Disclosure title="Training load and plateaus" icon="pulse-outline">
+                            <View style={[styles.sectionHeaderRow, { marginTop: 24 }]}>
+                                <View style={styles.sectionTitleGroup}>
+                                    <Ionicons name="pulse" size={15} color={COLORS.primary} />
+                                    <Text style={styles.sectionLabel}>TRAINING LOAD</Text>
+                                </View>
+                                <View style={[styles.statusBadgeSmall, { backgroundColor: `${trainingLoad.trendColor}1A`, borderColor: `${trainingLoad.trendColor}40` }]}>
+                                    <Text style={[styles.statusBadgeSmallText, { color: trainingLoad.trendColor }]}>{trainingLoad.trendLabel.toUpperCase()}</Text>
+                                </View>
+                            </View>
+
+                            <View style={styles.card}>
+                                <LinearGradient
+                                    colors={GRADIENTS.subtleCard}
+                                    start={{ x: 0, y: 0 }}
+                                    end={{ x: 0, y: 1 }}
+                                    style={StyleSheet.absoluteFill}
+                                    pointerEvents="none"
+                                />
+                                <View style={styles.loadHeaderRow}>
+                                    <View style={styles.loadRatioContainer}>
+                                        <Text style={styles.loadSubLabel}>A:C WORKLOAD RATIO</Text>
+                                        <View style={styles.loadRatioValueRow}>
+                                            <Text style={styles.loadRatioValue}>
+                                                {trainingLoad.workloadRatio.toFixed(2)}
+                                            </Text>
+                                            <Text style={styles.loadRatioUnit}>x</Text>
+                                            <View style={[styles.loadRatioPill, { backgroundColor: `${trainingLoad.trendColor}18`, borderColor: `${trainingLoad.trendColor}40` }]}>
+                                                <View style={[styles.loadRatioDot, { backgroundColor: trainingLoad.trendColor }]} />
+                                                <Text style={[styles.loadRatioPillText, { color: trainingLoad.trendColor }]}>
+                                                    {trainingLoad.workloadRatio >= 0.8 && trainingLoad.workloadRatio <= 1.3
+                                                        ? "SWEET SPOT"
+                                                        : trainingLoad.workloadRatio < 0.8
+                                                        ? "DELOAD"
+                                                        : "HIGH LOAD"}
+                                                </Text>
+                                            </View>
+                                        </View>
+                                        <Text style={styles.loadRatioTarget}>Optimal sweet spot: 0.80–1.30x</Text>
+                                    </View>
+
+                                    <View style={styles.loadHeaderBadgeBox}>
+                                        <View style={styles.loadHeaderBadgeRow}>
+                                            <Ionicons name="barbell-outline" size={13} color={COLORS.primary} />
+                                            <Text style={styles.loadHeaderBadgeSets}>
+                                                {trainingLoad.currentWeekSets} <Text style={styles.loadHeaderBadgeSetsSub}>SETS</Text>
+                                            </Text>
+                                        </View>
+                                        <Text style={styles.loadHeaderBadgeRange}>7-DAY VOLUME</Text>
+                                    </View>
+                                </View>
+
+                                {/* Discrete 3-Tile Telemetry Row */}
+                                <View style={styles.loadTilesRow}>
+                                    <View style={styles.loadTile}>
+                                        <Text style={styles.loadTileLabel} numberOfLines={1}>CURRENT (7D)</Text>
+                                        <View style={styles.loadTileValBox}>
+                                            <Text style={styles.loadTileVal} numberOfLines={1} adjustsFontSizeToFit>
+                                                {trainingLoad.currentWeekTonnageKg > 0 ? trainingLoad.currentWeekTonnageKg.toLocaleString() : "—"}{" "}
+                                                <Text style={styles.loadTileUnit}>kg</Text>
+                                            </Text>
+                                        </View>
+                                        <Text style={styles.loadTileSub} numberOfLines={1}>Acute tonnage</Text>
+                                    </View>
+
+                                    <View style={styles.loadTile}>
+                                        <Text style={styles.loadTileLabel} numberOfLines={1}>4-WK BASELINE</Text>
+                                        <View style={styles.loadTileValBox}>
+                                            <Text style={styles.loadTileVal} numberOfLines={1} adjustsFontSizeToFit>
+                                                {trainingLoad.chronicBaselineTonnageKg > 0 ? trainingLoad.chronicBaselineTonnageKg.toLocaleString() : "—"}{" "}
+                                                <Text style={styles.loadTileUnit}>kg</Text>
+                                            </Text>
+                                        </View>
+                                        <Text style={styles.loadTileSub} numberOfLines={1}>Chronic tonnage</Text>
+                                    </View>
+
+                                    <View style={styles.loadTile}>
+                                        <Text style={styles.loadTileLabel} numberOfLines={1}>STIMULUS DELTA</Text>
+                                        <View style={styles.loadTileValBox}>
+                                            <Text style={[styles.loadTileVal, { color: trainingLoad.trendColor }]} numberOfLines={1} adjustsFontSizeToFit>
+                                                {trainingLoad.workloadRatio > 1 ? `+${Math.round((trainingLoad.workloadRatio - 1) * 100)}%` : trainingLoad.workloadRatio < 1 ? `-${Math.round((1 - trainingLoad.workloadRatio) * 100)}%` : "0%"}
+                                            </Text>
+                                        </View>
+                                        <Text style={styles.loadTileSub} numberOfLines={1}>vs baseline</Text>
+                                    </View>
+                                </View>
+
+                                <View style={styles.loadSummaryBox}>
+                                    <Ionicons name="information-circle-outline" size={14} color={COLORS.textMuted} />
+                                    <Text style={styles.loadSummaryText}>{trainingLoad.summaryMessage}</Text>
+                                </View>
+
+                                {/* Deload / Fatigue Advisory Box (rendered when active deload is advised) */}
+                                {deloadRecommendation.status !== "NORMAL" && (
+                                    <View style={[styles.deloadAlertBox, { borderColor: `${deloadRecommendation.color}40`, backgroundColor: `${deloadRecommendation.color}10`, marginTop: 10 }]}>
+                                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                                            <Ionicons name="alert-circle" size={14} color={deloadRecommendation.color} />
+                                            <Text style={[styles.deloadAlertTitle, { color: deloadRecommendation.color }]}>
+                                                {deloadRecommendation.label.toUpperCase()} ADVISORY
+                                            </Text>
+                                        </View>
+                                        <Text style={styles.deloadAlertReason}>{deloadRecommendation.reason}</Text>
+                                        {deloadRecommendation.observations.length > 0 && (
+                                            <View style={{ marginTop: 6, gap: 2 }}>
+                                                {deloadRecommendation.observations.map((obs, idx) => (
+                                                    <Text key={idx} style={styles.deloadObsBullet}>• {obs}</Text>
+                                                ))}
+                                            </View>
+                                        )}
+                                    </View>
+                                )}
+                            </View>
+
+                            <View style={[styles.sectionHeaderRow, { marginTop: 24 }]}>
+                                <View style={styles.sectionTitleGroup}>
+                                    <Ionicons name="shield-checkmark" size={15} color={stallRegistry.length > 0 ? COLORS.primary : "#30D158"} />
+                                    <Text style={styles.sectionLabel}>PLATEAU & STALL REGISTRY</Text>
+                                </View>
+                                <View style={[styles.statusBadgeSmall, { backgroundColor: stallRegistry.length > 0 ? "rgba(227, 30, 36, 0.12)" : "rgba(48, 209, 88, 0.12)", borderColor: stallRegistry.length > 0 ? "rgba(227, 30, 36, 0.3)" : "rgba(48, 209, 88, 0.3)" }]}>
+                                    <Text style={[styles.statusBadgeSmallText, { color: stallRegistry.length > 0 ? COLORS.primary : "#30D158" }]}>
+                                        {stallRegistry.length > 0 ? `${stallRegistry.length} STALLED` : "ALL PROGRESSING"}
                                     </Text>
-                                </TouchableOpacity>
-                            ))}
-                        </ScrollView>
+                                </View>
+                            </View>
 
-                        {categorizedPRs.length === 0 ? (
-                            <View style={styles.emptyPRCard}>
-                                <Ionicons name="trophy-outline" size={28} color={COLORS.textMuted} style={{ marginBottom: 8 }} />
-                                <Text style={styles.emptyTitle}>No Categorized Records Yet</Text>
-                                <Text style={styles.emptySub}>Log workout performances to establish baseline records.</Text>
+                            {stallRegistry.length === 0 ? (
+                                <View style={styles.card}>
+                                    <View style={styles.stallNominalRow}>
+                                        <View style={styles.stallNominalIconBox}>
+                                            <Ionicons name="shield-checkmark" size={20} color="#30D158" />
+                                        </View>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.stallNominalTitle}>ALL MOVEMENTS PROGRESSING NORMALLY</Text>
+                                            <Text style={styles.stallNominalSub}>
+                                                No 3-session plateaus detected. All tracked compound and accessory lifts are maintaining positive or stable performance.
+                                            </Text>
+                                        </View>
+                                    </View>
+                                </View>
+                            ) : (
+                                <View style={{ marginHorizontal: 16, gap: 10 }}>
+                                    {stallRegistry.map((item, idx) => (
+                                        <View key={item.name || idx} style={styles.stallCard}>
+                                            <View style={styles.stallCardHeader}>
+                                                <View style={{ flex: 1 }}>
+                                                    <Text style={styles.stallCardExName}>{item.name.toUpperCase()}</Text>
+                                                    <Text style={styles.stallCardMeta}>
+                                                        Stalled at {item.currentBestWeight} kg × {item.currentBestReps} reps
+                                                    </Text>
+                                                </View>
+                                                <View style={styles.stallBadge}>
+                                                    <Text style={styles.stallBadgeText}>3 CONSECUTIVE SESSIONS</Text>
+                                                </View>
+                                            </View>
+                                            <Text style={styles.stallCardDesc}>{item.description}</Text>
+                                            <View style={styles.stallActionBox}>
+                                                <Ionicons name="bulb-outline" size={13} color="#FF9500" />
+                                                <Text style={styles.stallActionText}>
+                                                    Adjustment: Consider micro-loading (+1kg), changing rep targets, or a brief 10% volume deload.
+                                                </Text>
+                                            </View>
+                                        </View>
+                                    ))}
+                                </View>
+                            )}
+                        </Disclosure>
+                        <Disclosure title="Coaching insights" icon="bulb-outline">
+                            <View style={styles.sectionHeader}>
+                                <View style={styles.sectionTitleGroup}>
+                                    <Ionicons name="stats-chart" size={14} color={COLORS.primary} />
+                                    <Text style={styles.sectionLabel}>ATHLETE INSIGHTS</Text>
+                                </View>
                             </View>
-                        ) : (
-                            <View style={styles.prListWrap}>
-                                {categorizedPRs.map((record, i) => (
-                                    <CategorizedPRCard key={`${record.exerciseName}_${i}`} record={record} weightUnit={settings.weightUnit} />
-                                ))}
+
+                            <View style={styles.insightsWrap}>
+                                {progressInsights.map((ins) => {
+                                    const insColor =
+                                        ins.type === "strength" ? "#30D158" :
+                                        ins.type === "consistency" ? "#38BDF8" :
+                                        ins.type === "bodyweight" ? "#FF9F0A" :
+                                        ins.type === "volume" ? COLORS.primary : "#EDEAE3";
+                                    const insIcon =
+                                        ins.type === "strength" ? "trending-up" :
+                                        ins.type === "consistency" ? "calendar" :
+                                        ins.type === "bodyweight" ? "body" :
+                                        ins.type === "volume" ? "barbell" : "information-circle";
+
+                                    return (
+                                        <View key={ins.id} style={styles.insightCard}>
+                                            <LinearGradient
+                                                colors={[`${insColor}15`, "transparent"]}
+                                                start={{ x: 0, y: 0 }}
+                                                end={{ x: 0.8, y: 1 }}
+                                                style={StyleSheet.absoluteFill}
+                                                pointerEvents="none"
+                                            />
+                                            <View style={styles.insightHeaderRow}>
+                                                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
+                                                    <View style={[styles.insightIconBox, { backgroundColor: `${insColor}20` }]}>
+                                                        <Ionicons name={insIcon} size={12} color={insColor} />
+                                                    </View>
+                                                    <Text style={styles.insightTitle}>{ins.title}</Text>
+                                                </View>
+                                                {ins.badge && (
+                                                    <View style={[styles.insightBadge, { borderColor: `${insColor}40`, backgroundColor: `${insColor}15` }]}>
+                                                        <Text style={[styles.insightBadgeText, { color: insColor }]}>{ins.badge}</Text>
+                                                    </View>
+                                                )}
+                                            </View>
+                                            <Text style={styles.insightMsg}>{ins.message}</Text>
+                                        </View>
+                                    );
+                                })}
                             </View>
+                        </Disclosure>
+                        <Disclosure title="Long-term progress" icon="analytics-outline">
+                            {longTermProfile && (
+                                <View style={{ marginBottom: 16 }}>
+                                    <View style={[styles.sectionHeaderRow, { marginTop: 8 }]}>
+                                        <View style={styles.sectionTitleGroup}>
+                                            <Ionicons name="finger-print-outline" size={15} color={COLORS.primary} />
+                                            <Text style={styles.sectionLabel}>LONG-TERM ATHLETE PROFILE</Text>
+                                        </View>
+                                    </View>
+
+                                    <View style={styles.card}>
+                                        <LinearGradient
+                                            colors={GRADIENTS.subtleCard}
+                                            start={{ x: 0, y: 0 }}
+                                            end={{ x: 0, y: 1 }}
+                                            style={StyleSheet.absoluteFill}
+                                            pointerEvents="none"
+                                        />
+                                        <View style={styles.loadGrid}>
+                                            <View style={styles.loadGridCol}>
+                                                <View style={styles.metricValBox}>
+                                                    <Text style={styles.loadGridVal} numberOfLines={1} adjustsFontSizeToFit>
+                                                        {(longTermProfile.volumeResponseTier || "OPTIMAL").replace(/\s*RESPONSE/i, "").trim()}
+                                                    </Text>
+                                                </View>
+                                                <Text style={styles.loadGridLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                                                    VOLUME RESPONSE
+                                                </Text>
+                                                <Text style={styles.profileSubMini} numberOfLines={1}>{longTermProfile.meanWeeklySets ?? 0} sets/wk</Text>
+                                            </View>
+                                            <View style={styles.profileMetricDivider} />
+                                            <View style={styles.loadGridCol}>
+                                                <View style={styles.metricValBox}>
+                                                    <Text style={[styles.loadGridVal, { color: "#30D158" }]} numberOfLines={1}>
+                                                        {longTermProfile.progressionRatePercent ?? 0}%
+                                                    </Text>
+                                                </View>
+                                                <Text style={styles.loadGridLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                                                    PROGRESSION RATE
+                                                </Text>
+                                                <Text style={styles.profileSubMini} numberOfLines={1}>Across load types</Text>
+                                            </View>
+                                            <View style={styles.profileMetricDivider} />
+                                            <View style={styles.loadGridCol}>
+                                                <View style={styles.metricValBox}>
+                                                    <Text style={styles.loadGridVal} numberOfLines={1} adjustsFontSizeToFit>
+                                                        {longTermProfile.consistencyTier || "HIGH"}
+                                                    </Text>
+                                                </View>
+                                                <Text style={styles.loadGridLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                                                    CONSISTENCY
+                                                </Text>
+                                                <Text style={styles.profileSubMini} numberOfLines={1}>{longTermProfile.meanWeeklyWorkouts ?? 0} workouts/wk</Text>
+                                            </View>
+                                        </View>
+
+                                        <View style={styles.profileDivider} />
+
+                                        {/* Load Type Rates */}
+                                        <Text style={styles.profileSectionTitle}>PROGRESSION BY LOAD TAXONOMY</Text>
+                                        <View style={styles.taxonomyRatesGrid}>
+                                            {Object.entries(longTermProfile.loadTypeProgressionRates || {}).map(([type, stats]) => (
+                                                <View key={type} style={styles.taxRateItem}>
+                                                    <LinearGradient
+                                                        colors={GRADIENTS.subtleCard}
+                                                        start={{ x: 0, y: 0 }}
+                                                        end={{ x: 0, y: 1 }}
+                                                        style={StyleSheet.absoluteFill}
+                                                        pointerEvents="none"
+                                                    />
+                                                    <Text style={styles.taxRateLabel} numberOfLines={1} adjustsFontSizeToFit>
+                                                        {type.replace(/_/g, " ").toUpperCase()}
+                                                    </Text>
+                                                    <View style={styles.taxRateValRow}>
+                                                        <Text style={[styles.taxRateVal, stats.rate > 0 && { color: "#30D158" }]}>
+                                                            {stats.rate > 0 ? `+${stats.rate}%` : `${stats.rate}%`}
+                                                        </Text>
+                                                        <Text style={styles.taxRateCount}>({stats.count})</Text>
+                                                    </View>
+                                                </View>
+                                            ))}
+                                        </View>
+                                    </View>
+                                </View>
+                            )}
+
+                            <View style={[styles.sectionHeaderRow, { marginTop: 24 }]}>
+                                <View style={styles.sectionTitleGroup}>
+                                    <Ionicons name="stats-chart" size={15} color={COLORS.primary} />
+                                    <Text style={styles.sectionLabel}>ATHLETE PROGRESSION PROFILE</Text>
+                                </View>
+                            </View>
+
+                            <View style={styles.card}>
+                                <LinearGradient
+                                    colors={GRADIENTS.subtleCard}
+                                    start={{ x: 0, y: 0 }}
+                                    end={{ x: 0, y: 1 }}
+                                    style={StyleSheet.absoluteFill}
+                                    pointerEvents="none"
+                                />
+                                {athleteProfile.hasSufficientData ? (
+                                    <View>
+                                        <Text style={styles.profileSectionTitle}>TOP PROGRESSING MOVEMENTS</Text>
+                                        {athleteProfile.fastestProgressing.length > 0 ? (
+                                            athleteProfile.fastestProgressing.map((p, idx) => (
+                                                <View key={p.name || idx} style={[styles.progProfileRow, idx < athleteProfile.fastestProgressing.length - 1 && styles.progProfileBorder]}>
+                                                    <View style={{ flex: 1 }}>
+                                                        <Text style={styles.progProfileExName} numberOfLines={1}>{p.name}</Text>
+                                                        <Text style={styles.progProfileSub}>+{p.weightDelta} kg overall increase</Text>
+                                                    </View>
+                                                    <View style={styles.gainPill}>
+                                                        <Text style={styles.gainPillText}>+{p.percentGain}%</Text>
+                                                    </View>
+                                                </View>
+                                            ))
+                                        ) : (
+                                            <Text style={styles.profileEmptySub}>Continue lifting to compute multi-session progression velocity.</Text>
+                                        )}
+
+                                        <View style={styles.profileDivider} />
+
+                                        <Text style={styles.profileSectionTitle}>CONSISTENCY MATRIX</Text>
+                                        <View style={styles.consistencyRow}>
+                                            {athleteProfile.consistentWeekdays.length > 0 ? (
+                                                athleteProfile.consistentWeekdays.map((d) => (
+                                                    <View key={d.day} style={styles.weekdayChip}>
+                                                        <Text style={styles.weekdayName}>{d.day.slice(0, 3).toUpperCase()}</Text>
+                                                        <Text style={styles.weekdayCount}>{d.count} session{d.count > 1 ? "s" : ""}</Text>
+                                                    </View>
+                                                ))
+                                            ) : (
+                                                <Text style={styles.profileEmptySub}>Log workouts across days of the week to reveal consistency trends.</Text>
+                                            )}
+                                        </View>
+                                    </View>
+                                ) : (
+                                    <View style={styles.profileEmptyWrap}>
+                                        <Ionicons name="barbell-outline" size={22} color={COLORS.textMuted} style={{ marginBottom: 6 }} />
+                                        <Text style={styles.profileEmptyTitle}>Building Longitudinal Profile</Text>
+                                        <Text style={styles.profileEmptySub}>
+                                            Complete 2 or more workouts to reveal macro progression velocity, fastest progressing lifts, and weekly training distribution.
+                                        </Text>
+                                    </View>
+                                )}
+                            </View>
+                        </Disclosure>
+                        {activeProgram && programPerformanceSummary && (
+                            <Disclosure title="Program and versions" icon="layers-outline">
+                                {activeProgram && programPerformanceSummary && (
+                                    <View style={{ marginTop: 14, marginBottom: 8 }}>
+                                        <ProgramStatusCard
+                                            summary={programPerformanceSummary}
+                                            activeProgram={activeProgram}
+                                            style={{ marginHorizontal: 16 }}
+                                        />
+                                        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4, marginBottom: 10, paddingHorizontal: 16 }}>
+                                            <ProgramVersionBadge
+                                                activeProgram={activeProgram}
+                                                versions={programVersions}
+                                            />
+                                            <TouchableOpacity
+                                                onPress={handleResetProgram}
+                                                style={styles.resetProgramBtn}
+                                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                            >
+                                                <Ionicons name="refresh-outline" size={11} color={COLORS.textMuted} style={{ marginRight: 4 }} />
+                                                <Text style={styles.resetProgramBtnText}>
+                                                    RESET ROUTINE
+                                                </Text>
+                                            </TouchableOpacity>
+                                        </View>
+                                    </View>
+                                )}
+                            </Disclosure>
                         )}
-
                     </ScrollView>
                 ) : tab === 1 ? (
                     /* ══════════════════════════════════════════════════════════ */
@@ -1410,14 +1393,10 @@ export default function ProgressScreen({ navigation, route }) {
                         overScrollMode="never"
                         contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}
                     >
-                        {/* ── 1. Performance Trajectory & Velocity Deck ── */}
                         <View style={[styles.sectionHeaderRow, { marginTop: 14 }]}>
                             <View style={styles.sectionTitleGroup}>
                                 <Ionicons name="trending-up" size={15} color={COLORS.primary} />
-                                <Text style={styles.sectionLabel} numberOfLines={1}>PERFORMANCE TRAJECTORY</Text>
-                            </View>
-                            <View style={styles.infoPill}>
-                                <Text style={styles.infoPillText}>THEIL-SEN SLOPE</Text>
+                                <Text style={styles.sectionLabel} numberOfLines={1}>STRENGTH TREND</Text>
                             </View>
                         </View>
 
@@ -1451,126 +1430,121 @@ export default function ProgressScreen({ navigation, route }) {
                             <PerformanceTrajectoryCard trajectoryData={selectedTrajectory} />
                         </View>
 
-                        {/* ── 2. Upcoming Performance Milestones ── */}
-                        <View style={[styles.sectionHeaderRow, { marginTop: 28 }]}>
-                            <View style={styles.sectionTitleGroup}>
-                                <Ionicons name="flag-outline" size={15} color={COLORS.primary} />
-                                <Text style={styles.sectionLabel} numberOfLines={1}>UPCOMING MILESTONES</Text>
+                        <Disclosure title="Upcoming milestones" icon="flag-outline">
+                            <View style={{ marginHorizontal: 16 }}>
+                                {predictiveSummary.upcomingMilestones.length > 0 ? (
+                                    predictiveSummary.upcomingMilestones.map((m, idx) => (
+                                        <MilestoneForecastCard key={`${m.exerciseName}_${idx}`} milestoneData={m} />
+                                    ))
+                                ) : (
+                                    <View style={[styles.emptyPRCard, { marginHorizontal: 0 }]}>
+                                        <Ionicons name="flag-outline" size={24} color={COLORS.textMuted} style={{ marginBottom: 8 }} />
+                                        <Text style={styles.emptyTitle}>Building Milestone Horizons</Text>
+                                        <Text style={styles.emptySub}>Maintain consistent progressive overload across workouts to project milestones.</Text>
+                                    </View>
+                                )}
                             </View>
-                            <View style={styles.infoPill}>
-                                <Text style={styles.infoPillText}>VELOCITY HORIZON</Text>
-                            </View>
-                        </View>
-
-                        <View style={{ marginHorizontal: 16 }}>
-                            {predictiveSummary.upcomingMilestones.length > 0 ? (
-                                predictiveSummary.upcomingMilestones.map((m, idx) => (
-                                    <MilestoneForecastCard key={`${m.exerciseName}_${idx}`} milestoneData={m} />
-                                ))
-                            ) : (
-                                <View style={[styles.emptyPRCard, { marginHorizontal: 0 }]}>
-                                    <Ionicons name="flag-outline" size={24} color={COLORS.textMuted} style={{ marginBottom: 8 }} />
-                                    <Text style={styles.emptyTitle}>Building Milestone Horizons</Text>
-                                    <Text style={styles.emptySub}>Maintain consistent progressive overload across workouts to project milestones.</Text>
+                        </Disclosure>
+                        <Disclosure title="Plateau risk" icon="analytics-outline" defaultOpen={!!route?.params?.selectedExercise}>
+                            <View style={[styles.sectionHeaderRow, { marginTop: 28 }]}>
+                                <View style={styles.sectionTitleGroup}>
+                                    <Ionicons name="alert-circle-outline" size={15} color={COLORS.primary} />
+                                    <Text style={styles.sectionLabel} numberOfLines={1}>PLATEAU & FRICTION RADAR</Text>
                                 </View>
-                            )}
-                        </View>
-
-                        {/* ── 3. Movement Friction & Plateau Risk ── */}
-                        <View style={[styles.sectionHeaderRow, { marginTop: 28 }]}>
-                            <View style={styles.sectionTitleGroup}>
-                                <Ionicons name="alert-circle-outline" size={15} color={COLORS.primary} />
-                                <Text style={styles.sectionLabel} numberOfLines={1}>PLATEAU & FRICTION RADAR</Text>
-                            </View>
-                            <View style={[styles.statusBadgeSmall, {
-                                backgroundColor: predictiveSummary.plateauRiskMovements.length === 0 ? "rgba(48, 209, 88, 0.12)" : "rgba(227, 30, 36, 0.12)",
-                                borderColor: predictiveSummary.plateauRiskMovements.length === 0 ? "rgba(48, 209, 88, 0.3)" : "rgba(227, 30, 36, 0.3)"
-                            }]}>
-                                <Text style={[styles.statusBadgeSmallText, {
-                                    color: predictiveSummary.plateauRiskMovements.length === 0 ? "#30D158" : COLORS.primary
+                                <View style={[styles.statusBadgeSmall, {
+                                    backgroundColor: predictiveSummary.plateauRiskMovements.length === 0 ? "rgba(48, 209, 88, 0.12)" : "rgba(227, 30, 36, 0.12)",
+                                    borderColor: predictiveSummary.plateauRiskMovements.length === 0 ? "rgba(48, 209, 88, 0.3)" : "rgba(227, 30, 36, 0.3)"
                                 }]}>
-                                    {predictiveSummary.plateauRiskMovements.length === 0 ? "ALL NOMINAL" : `${predictiveSummary.plateauRiskMovements.length} AT RISK`}
-                                </Text>
+                                    <Text style={[styles.statusBadgeSmallText, {
+                                        color: predictiveSummary.plateauRiskMovements.length === 0 ? "#30D158" : COLORS.primary
+                                    }]}>
+                                        {predictiveSummary.plateauRiskMovements.length === 0 ? "ALL NOMINAL" : `${predictiveSummary.plateauRiskMovements.length} AT RISK`}
+                                    </Text>
+                                </View>
                             </View>
-                        </View>
 
-                        <View style={{ marginHorizontal: 16 }}>
-                            {predictiveSummary.plateauRiskMovements.length > 0 ? (
-                                predictiveSummary.plateauRiskMovements.map((r, idx) => (
-                                    <PlateauRiskCard key={`${r.exerciseName}_${idx}`} riskData={r} />
-                                ))
-                            ) : (
-                                <View style={styles.stallNominalRow}>
-                                    <View style={styles.stallNominalIconBox}>
-                                        <Ionicons name="checkmark-circle-outline" size={20} color="#30D158" />
+                            <View style={{ marginHorizontal: 16 }}>
+                                {predictiveSummary.plateauRiskMovements.length > 0 ? (
+                                    predictiveSummary.plateauRiskMovements.map((r, idx) => (
+                                        <PlateauRiskCard key={`${r.exerciseName}_${idx}`} riskData={r} />
+                                    ))
+                                ) : (
+                                    <View style={styles.stallNominalRow}>
+                                        <View style={styles.stallNominalIconBox}>
+                                            <Ionicons name="checkmark-circle-outline" size={20} color="#30D158" />
+                                        </View>
+                                        <View style={{ flex: 1 }}>
+                                            <Text style={styles.stallNominalTitle}>Zero Plateau Friction Detected</Text>
+                                            <Text style={styles.stallNominalSub}>
+                                                All active movements are progressing smoothly with optimal set consistency and low chronic fatigue.
+                                            </Text>
+                                        </View>
                                     </View>
-                                    <View style={{ flex: 1 }}>
-                                        <Text style={styles.stallNominalTitle}>Zero Plateau Friction Detected</Text>
-                                        <Text style={styles.stallNominalSub}>
-                                            All active movements are progressing smoothly with optimal set consistency and low chronic fatigue.
+                                )}
+                            </View>
+                        </Disclosure>
+                        <Disclosure title="Progress by muscle" icon="body-outline">
+                            <View style={[styles.sectionHeaderRow, { marginTop: 28 }]}>
+                                <View style={styles.sectionTitleGroup}>
+                                    <Ionicons name="grid-outline" size={15} color={COLORS.primary} />
+                                    <Text style={styles.sectionLabel} numberOfLines={1}>MUSCLE GROUP RESPONSE</Text>
+                                </View>
+                                <View style={styles.infoPill}>
+                                    <Text style={styles.infoPillText}>28-DAY SLOPE</Text>
+                                </View>
+                            </View>
+
+                            <View style={{ marginHorizontal: 16 }}>
+                                <MuscleResponseMatrix responseData={predictiveSummary.muscleResponseMatrix} />
+                            </View>
+                        </Disclosure>
+                        <Disclosure title="Bodyweight and strength" icon="scale-outline">
+                            <View style={[styles.sectionHeaderRow, { marginTop: 28 }]}>
+                                <View style={styles.sectionTitleGroup}>
+                                    <Ionicons name="swap-horizontal-outline" size={15} color={COLORS.primary} />
+                                    <Text style={styles.sectionLabel} numberOfLines={1}>BODYWEIGHT CORRELATION</Text>
+                                </View>
+                                <View style={[styles.statusBadgeSmall, { backgroundColor: "rgba(255, 255, 255, 0.04)", borderColor: "rgba(255, 255, 255, 0.08)" }]}>
+                                    <Text style={[styles.statusBadgeSmallText, { color: COLORS.text }]}>
+                                        {predictiveSummary.bodyweightCorrelation.statusLabel}
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <View style={styles.card}>
+                                <View style={styles.loadGrid}>
+                                    <View style={styles.loadGridCol}>
+                                        <Text style={[styles.loadGridVal, { color: predictiveSummary.bodyweightCorrelation.bodyweightVelocityKgPerWeek >= 0 ? "#FF9500" : "#38BDF8" }]}>
+                                            {predictiveSummary.bodyweightCorrelation.bodyweightVelocityKgPerWeek >= 0 ? "+" : ""}
+                                            {predictiveSummary.bodyweightCorrelation.bodyweightVelocityKgPerWeek} <Text style={styles.loadGridUnit}>kg/wk</Text>
                                         </Text>
+                                        <Text style={styles.loadGridLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                                            BW VELOCITY
+                                        </Text>
+                                        <Text style={styles.profileSubMini}>7-day rolling</Text>
+                                    </View>
+                                    <View style={styles.summaryMetricDivider} />
+                                    <View style={styles.loadGridCol}>
+                                        <Text style={[styles.loadGridVal, { color: predictiveSummary.bodyweightCorrelation.strengthVelocityAvg >= 0 ? "#30D158" : COLORS.primary }]}>
+                                            {predictiveSummary.bodyweightCorrelation.strengthVelocityAvg >= 0 ? "+" : ""}
+                                            {predictiveSummary.bodyweightCorrelation.strengthVelocityAvg} <Text style={styles.loadGridUnit}>kg/wk</Text>
+                                        </Text>
+                                        <Text style={styles.loadGridLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                                            COMPOUND VELOCITY
+                                        </Text>
+                                        <Text style={styles.profileSubMini}>Key barbell lifts</Text>
                                     </View>
                                 </View>
-                            )}
-                        </View>
-
-                        {/* ── 4. Muscle Group Performance Response Matrix ── */}
-                        <View style={[styles.sectionHeaderRow, { marginTop: 28 }]}>
-                            <View style={styles.sectionTitleGroup}>
-                                <Ionicons name="grid-outline" size={15} color={COLORS.primary} />
-                                <Text style={styles.sectionLabel} numberOfLines={1}>MUSCLE GROUP RESPONSE</Text>
-                            </View>
-                            <View style={styles.infoPill}>
-                                <Text style={styles.infoPillText}>28-DAY SLOPE</Text>
-                            </View>
-                        </View>
-
-                        <View style={{ marginHorizontal: 16 }}>
-                            <MuscleResponseMatrix responseData={predictiveSummary.muscleResponseMatrix} />
-                        </View>
-
-                        {/* ── 5. Bodyweight & Strength Vector ── */}
-                        <View style={[styles.sectionHeaderRow, { marginTop: 28 }]}>
-                            <View style={styles.sectionTitleGroup}>
-                                <Ionicons name="swap-horizontal-outline" size={15} color={COLORS.primary} />
-                                <Text style={styles.sectionLabel} numberOfLines={1}>BODYWEIGHT CORRELATION</Text>
-                            </View>
-                            <View style={[styles.statusBadgeSmall, { backgroundColor: "rgba(255, 255, 255, 0.04)", borderColor: "rgba(255, 255, 255, 0.08)" }]}>
-                                <Text style={[styles.statusBadgeSmallText, { color: COLORS.text }]}>
-                                    {predictiveSummary.bodyweightCorrelation.statusLabel}
+                                <Text style={[styles.loadSummaryText, { marginTop: 10 }]}>
+                                    {predictiveSummary.bodyweightCorrelation.explanation}
                                 </Text>
                             </View>
-                        </View>
-
-                        <View style={styles.card}>
-                            <View style={styles.loadGrid}>
-                                <View style={styles.loadGridCol}>
-                                    <Text style={[styles.loadGridVal, { color: predictiveSummary.bodyweightCorrelation.bodyweightVelocityKgPerWeek >= 0 ? "#FF9500" : "#38BDF8" }]}>
-                                        {predictiveSummary.bodyweightCorrelation.bodyweightVelocityKgPerWeek >= 0 ? "+" : ""}
-                                        {predictiveSummary.bodyweightCorrelation.bodyweightVelocityKgPerWeek} <Text style={styles.loadGridUnit}>kg/wk</Text>
-                                    </Text>
-                                    <Text style={styles.loadGridLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                                        BW VELOCITY
-                                    </Text>
-                                    <Text style={styles.profileSubMini}>7-day rolling</Text>
-                                </View>
-                                <View style={styles.summaryMetricDivider} />
-                                <View style={styles.loadGridCol}>
-                                    <Text style={[styles.loadGridVal, { color: predictiveSummary.bodyweightCorrelation.strengthVelocityAvg >= 0 ? "#30D158" : COLORS.primary }]}>
-                                        {predictiveSummary.bodyweightCorrelation.strengthVelocityAvg >= 0 ? "+" : ""}
-                                        {predictiveSummary.bodyweightCorrelation.strengthVelocityAvg} <Text style={styles.loadGridUnit}>kg/wk</Text>
-                                    </Text>
-                                    <Text style={styles.loadGridLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                                        COMPOUND VELOCITY
-                                    </Text>
-                                    <Text style={styles.profileSubMini}>Key barbell lifts</Text>
-                                </View>
-                            </View>
-                            <Text style={[styles.loadSummaryText, { marginTop: 10 }]}>
-                                {predictiveSummary.bodyweightCorrelation.explanation}
-                            </Text>
-                        </View>
-
+                        </Disclosure>
+                    </ScrollView>
+                ) : tab === 3 ? (
+                    <ScrollView ref={tabScrollRef} key="tab_scroll_recovery" showsVerticalScrollIndicator={false}
+                        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) }}>
+                        <RecoveryMap history={history} />
                     </ScrollView>
                 ) : (
                     /* ══════════════════════════════════════════════════════════ */
@@ -1584,7 +1558,6 @@ export default function ProgressScreen({ navigation, route }) {
                         overScrollMode="never"
                         contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 16) + 12 }]}
                     >
-                        {/* ── 1. 7-Day Rolling Average Bodyweight Card ── */}
                         <View style={styles.sectionHeader}>
                             <Text style={styles.sectionLabel}>BODYWEIGHT PROGRESSION</Text>
                         </View>
@@ -1615,54 +1588,6 @@ export default function ProgressScreen({ navigation, route }) {
                             </Text>
                         </View>
 
-                        {/* ── 2. 8-Metric Physique Progression Grid ── */}
-                        <View style={[styles.sectionHeaderRow, { marginTop: 22 }]}>
-                            <View style={styles.sectionTitleGroup}>
-                                <Ionicons name="body-outline" size={15} color={COLORS.primary} />
-                                <Text style={styles.sectionLabel}>PHYSIQUE MEASUREMENT DELTAS</Text>
-                            </View>
-                        </View>
-
-                        <View style={styles.physiqueGrid}>
-                            {STAT_FIELDS.map((f) => {
-                                const deltaObj = physiqueDeltas[f.key] || {};
-                                const current = deltaObj.current;
-                                const delta = deltaObj.delta;
-                                const pct = deltaObj.percentChange;
-
-                                return (
-                                    <View key={f.key} style={styles.physiqueCard}>
-                                        <Text style={styles.physiqueLabel}>{f.label.toUpperCase()}</Text>
-                                        <Text style={styles.physiqueVal}>
-                                            {current != null ? `${current} ${f.unit}` : "—"}
-                                        </Text>
-                                        <View style={styles.physiqueDeltaRow}>
-                                            {delta != null ? (
-                                                <Text style={[styles.physiqueDeltaText, { color: delta >= 0 ? "#30D158" : COLORS.primary }]}>
-                                                    {delta >= 0 ? "+" : ""}{delta} {f.unit} {pct != null ? `(${pct >= 0 ? "+" : ""}${pct}%)` : ""}
-                                                </Text>
-                                            ) : (
-                                                <Text style={styles.physiqueDeltaMuted}>Baseline</Text>
-                                            )}
-                                        </View>
-                                    </View>
-                                );
-                            })}
-                        </View>
-
-                        {/* ── 3. Weight Line Chart ── */}
-                        <View style={[styles.sectionHeader, { marginTop: 22 }]}>
-                            <Text style={styles.sectionLabel}>WEIGHT TREND CURVE</Text>
-                        </View>
-                        <View style={styles.card}>
-                            <MiniChart
-                                data={chartData("weightKg")}
-                                color={COLORS.accent}
-                                label="Weight"
-                            />
-                        </View>
-
-                        {/* ── 4. Measurements Entry Form ── */}
                         <View style={[styles.sectionHeader, { marginTop: 22 }]}>
                             <Text style={styles.sectionLabel}>LOG MEASUREMENTS</Text>
                         </View>
@@ -1686,33 +1611,83 @@ export default function ProgressScreen({ navigation, route }) {
                             </TouchableOpacity>
                         </View>
 
-                        {/* ── 5. History Table ── */}
-                        {bodyStats.length > 0 && (
-                            <>
-                                <View style={[styles.sectionHeader, { marginTop: 22 }]}>
-                                    <Text style={styles.sectionLabel}>RECENT LOGS</Text>
+                        <Disclosure title="Weight trend" icon="trending-up-outline">
+                            <View style={[styles.sectionHeader, { marginTop: 22 }]}>
+                                <Text style={styles.sectionLabel}>WEIGHT TREND CURVE</Text>
+                            </View>
+                            <View style={styles.card}>
+                                <MiniChart
+                                    data={chartData("weightKg")}
+                                    color={COLORS.accent}
+                                    label="Weight"
+                                />
+                            </View>
+                        </Disclosure>
+                        <Disclosure title="Measurement changes" icon="resize-outline">
+                            <View style={[styles.sectionHeaderRow, { marginTop: 22 }]}>
+                                <View style={styles.sectionTitleGroup}>
+                                    <Ionicons name="body-outline" size={15} color={COLORS.primary} />
+                                    <Text style={styles.sectionLabel}>CHANGES SINCE LAST ENTRY</Text>
                                 </View>
-                                <View style={[styles.card, { padding: 0, overflow: "hidden" }]}>
-                                    <View style={[styles.tableRow, styles.tableHeaderRow]}>
-                                        <Text style={[styles.tableCell, styles.tableHeader, { flex: 1.4, textAlign: "left" }]}>DATE</Text>
-                                        {STAT_FIELDS.slice(0, 3).map(f => (
-                                            <Text key={f.key} style={[styles.tableCell, styles.tableHeader]}>{f.label.split(" ")[0].toUpperCase()}</Text>
-                                        ))}
-                                    </View>
-                                    {bodyStats.slice(0, 10).map((s, i) => (
-                                        <View key={i} style={[styles.tableRow, i < bodyStats.length - 1 && styles.tableBorder]}>
-                                            <Text style={[styles.tableCell, styles.tableDateCell]}>
-                                                {new Date(s.date + "T00:00:00").toLocaleDateString("en-US", { day: "numeric", month: "short" })}
+                            </View>
+
+                            <View style={styles.physiqueGrid}>
+                                {STAT_FIELDS.map((f) => {
+                                    const deltaObj = physiqueDeltas[f.key] || {};
+                                    const current = deltaObj.current;
+                                    const delta = deltaObj.delta;
+                                    const pct = deltaObj.percentChange;
+
+                                    return (
+                                        <View key={f.key} style={styles.physiqueCard}>
+                                            <Text style={styles.physiqueLabel}>{f.label.toUpperCase()}</Text>
+                                            <Text style={styles.physiqueVal}>
+                                                {current != null ? `${current} ${f.unit}` : "—"}
                                             </Text>
-                                            {STAT_FIELDS.slice(0, 3).map(f => (
-                                                <Text key={f.key} style={styles.tableValueCell}>
-                                                    {s[f.key] != null ? s[f.key].toFixed(1) : "—"}
-                                                </Text>
+                                            <View style={styles.physiqueDeltaRow}>
+                                                {delta != null ? (
+                                                    <Text style={[styles.physiqueDeltaText, { color: delta >= 0 ? "#30D158" : COLORS.primary }]}>
+                                                        {delta >= 0 ? "+" : ""}{delta} {f.unit} {pct != null ? `(${pct >= 0 ? "+" : ""}${pct}%)` : ""}
+                                                    </Text>
+                                                ) : (
+                                                    <Text style={styles.physiqueDeltaMuted}>Baseline</Text>
+                                                )}
+                                            </View>
+                                        </View>
+                                    );
+                                })}
+                            </View>
+                        </Disclosure>
+                        {bodyStats.length > 0 && (
+                            <Disclosure title="Recent entries" icon="time-outline">
+                                {bodyStats.length > 0 && (
+                                    <>
+                                        <View style={[styles.sectionHeader, { marginTop: 22 }]}>
+                                            <Text style={styles.sectionLabel}>RECENT LOGS</Text>
+                                        </View>
+                                        <View style={[styles.card, { padding: 0, overflow: "hidden" }]}>
+                                            <View style={[styles.tableRow, styles.tableHeaderRow]}>
+                                                <Text style={[styles.tableCell, styles.tableHeader, { flex: 1.4, textAlign: "left" }]}>DATE</Text>
+                                                {STAT_FIELDS.slice(0, 3).map(f => (
+                                                    <Text key={f.key} style={[styles.tableCell, styles.tableHeader]}>{f.label.split(" ")[0].toUpperCase()}</Text>
+                                                ))}
+                                            </View>
+                                            {bodyStats.slice(0, 10).map((s, i) => (
+                                                <View key={i} style={[styles.tableRow, i < bodyStats.length - 1 && styles.tableBorder]}>
+                                                    <Text style={[styles.tableCell, styles.tableDateCell]}>
+                                                        {new Date(s.date + "T00:00:00").toLocaleDateString("en-US", { day: "numeric", month: "short" })}
+                                                    </Text>
+                                                    {STAT_FIELDS.slice(0, 3).map(f => (
+                                                        <Text key={f.key} style={styles.tableValueCell}>
+                                                            {s[f.key] != null ? s[f.key].toFixed(1) : "—"}
+                                                        </Text>
+                                                    ))}
+                                                </View>
                                             ))}
                                         </View>
-                                    ))}
-                                </View>
-                            </>
+                                    </>
+                                )}
+                            </Disclosure>
                         )}
                     </ScrollView>
                 )}
@@ -1748,9 +1723,9 @@ const styles = StyleSheet.create({
 
     tabs: {
         flexDirection: "row", paddingHorizontal: 16,
-        gap: 20, borderBottomWidth: 1, borderBottomColor: COLORS.border,
+        justifyContent: "space-between", gap: 4, borderBottomWidth: 1, borderBottomColor: COLORS.border,
     },
-    tab: { paddingVertical: 12 },
+    tab: { paddingVertical: 14, flexShrink: 1 },
     tabActive: { borderBottomWidth: 2, borderBottomColor: COLORS.primary },
     tabText: { fontSize: 12, fontFamily: FAMILY.medium, color: COLORS.textMuted, letterSpacing: 0.5, includeFontPadding: false },
     tabTextActive: { color: COLORS.text, fontFamily: FAMILY.bold, includeFontPadding: false },

@@ -1,3 +1,5 @@
+import Disclosure from "../components/Disclosure";
+import { dayKey, freezeSummary } from "../utils/streak";
 import React, { useState, useEffect, useRef } from "react";
 import {
     View, Text, ScrollView, TouchableOpacity, StyleSheet, StatusBar, Platform, Animated, Modal, Share,
@@ -17,7 +19,6 @@ import { getSettings, saveSettings, DEFAULT_SETTINGS } from "../utils/settings";
 import {
     clearHistory, clearAllData,
     getWorkoutHistory, getStreak,
-    applyStreakFreeze, withdrawStreakFreeze, getLastFreezeDate,
     getStreakFreezeLog,
 } from "../utils/storage";
 import {
@@ -91,11 +92,10 @@ export default function SettingsScreen({ navigation, route }) {
     const [settings, setSettings] = useState(DEFAULT_SETTINGS);
     const [saved, setSaved] = useState(false);
     const [reminder, setReminder] = useState({ enabled: false, hour: 18, minute: 0 });
-    const [isFrozenToday, setIsFrozenToday] = useState(false);
+    const [freezeLog, setFreezeLog] = useState([]);
+    const isFrozenToday = freezeLog.some(f => f.date === dayKey());
     const [freezeReasonModalVisible, setFreezeReasonModalVisible] = useState(false);
-    const [todayFreezeReason, setTodayFreezeReason] = useState("");
     const [streakVal, setStreakVal] = useState(0);
-    const [freezing, setFreezing] = useState(false);
     const [updateStatus, setUpdateStatus] = useState("idle");
     const [updateId, setUpdateId] = useState(null);
     const [loaded, setLoaded] = useState(false);
@@ -111,12 +111,10 @@ export default function SettingsScreen({ navigation, route }) {
     }, []);
 
     const loadInitial = async () => {
-        const todayStr = new Date().toISOString().split("T")[0];
         // Fetch all at once
-        const [s, r, lastFreeze, curStreak, freezeLog] = await Promise.all([
+        const [s, r, curStreak, freezeLog] = await Promise.all([
             getSettings(),
             getReminderSettings(),
-            getLastFreezeDate(),
             getStreak(),
             getStreakFreezeLog()
         ]);
@@ -124,15 +122,8 @@ export default function SettingsScreen({ navigation, route }) {
         setSettings(s);
         setReminder(r);
         setUpdateId(Updates.updateId);
-        const frozen = lastFreeze === todayStr;
-        setIsFrozenToday(frozen);
         setStreakVal(curStreak || 0);
-        if (frozen && Array.isArray(freezeLog)) {
-            const entry = freezeLog.find(e => e.date === todayStr);
-            if (entry) setTodayFreezeReason(entry.reason || "");
-        } else {
-            setTodayFreezeReason("");
-        }
+        setFreezeLog(freezeLog);
         setLoaded(true);
         Animated.timing(contentFade, { toValue: 1, duration: 400, useNativeDriver: true }).start();
     };
@@ -174,49 +165,6 @@ export default function SettingsScreen({ navigation, route }) {
         flash();
     };
 
-    const handleManualFreeze = async () => {
-        if (isFrozenToday) {
-            setFreezing(true);
-            const success = await withdrawStreakFreeze();
-            if (success) {
-                setIsFrozenToday(false);
-                setTodayFreezeReason("");
-                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-                showDialog({
-                    title: "FREEZE WITHDRAWN",
-                    message: "Streak protection removed. Go get after it, Athlete!",
-                    confirmText: "CLOSE",
-                    singleButton: true
-                });
-            }
-            setFreezing(false);
-            flash();
-        } else {
-            setFreezeReasonModalVisible(true);
-        }
-    };
-
-    const handleConfirmFreezeReason = async ({ reason, note }) => {
-        setFreezing(true);
-        const success = await applyStreakFreeze(reason, note);
-        if (success) {
-            setIsFrozenToday(true);
-            setTodayFreezeReason(reason || "");
-            setFreezeReasonModalVisible(false);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            showDialog({
-                title: "STREAK FROZEN",
-                message: "Your streak is protected for today. Rest up!",
-                confirmText: "CLOSE",
-                singleButton: true
-            });
-        }
-        setFreezing(false);
-        flash();
-    };
-
-
-
     if (isDownloadingUpdate) return <UpdateScreen />;
 
     return (
@@ -257,159 +205,157 @@ export default function SettingsScreen({ navigation, route }) {
 
 
 
-                <SectionLabel title="WORKOUT SETTINGS" icon="barbell-outline" />
-                <View style={styles.card}>
-                    <ToggleRow
-                        label="Persistent Display"
-                        sublabel="Prevent screen lockout during workouts"
-                        icon="phone-portrait-outline"
-                        value={settings.keepScreenOn}
-                        onToggle={(v) => update("keepScreenOn", v)}
-                    />
-                    <Divider />
-                    <ToggleRow
-                        label="Auto-Rest"
-                        sublabel="Rest timer starts on set completion"
-                        icon="timer-outline"
-                        value={settings.autoStartRest}
-                        onToggle={(v) => update("autoStartRest", v)}
-                    />
-                    <Divider />
-                    <ToggleRow
-                        label="Calorie Analytics"
-                        sublabel="Real-time estimate of energy burned"
-                        icon="flame-outline"
-                        value={settings.showCalories}
-                        onToggle={(v) => update("showCalories", v)}
-                    />
-                    <Divider />
-                    <ToggleRow
-                        label="Mindset Cues"
-                        sublabel="Motivational quotes during rest"
-                        icon="bulb-outline"
-                        value={settings.restMindset}
-                        onToggle={(v) => update("restMindset", v)}
-                    />
-                </View>
-
-                <SectionLabel title="LOGGING" icon="trophy-outline" />
-                <View style={styles.card}>
-                    <ToggleRow
-                        label="Set Logging"
-                        sublabel="Prompt for performance after every set"
-                        icon="create-outline"
-                        value={settings.setLoggingEnabled}
-                        onToggle={(v) => update("setLoggingEnabled", v)}
-                    />
-                    <Divider />
-                    <View style={styles.chipSection}>
-                        <View style={styles.chipLabelRow}>
-                            <Ionicons name="scale-outline" size={16} color={COLORS.textMuted} />
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.chipLabel}>MASS UNIT</Text>
-                                <Text style={styles.chipSub}>Metric system for logging & tracking</Text>
+                <Disclosure title="Workout display and rest" icon="barbell-outline" inset={20}>
+                    <View style={styles.card}>
+                        <ToggleRow
+                            label="Persistent Display"
+                            sublabel="Prevent screen lockout during workouts"
+                            icon="phone-portrait-outline"
+                            value={settings.keepScreenOn}
+                            onToggle={(v) => update("keepScreenOn", v)}
+                        />
+                        <Divider />
+                        <ToggleRow
+                            label="Auto-Rest"
+                            sublabel="Rest timer starts on set completion"
+                            icon="timer-outline"
+                            value={settings.autoStartRest}
+                            onToggle={(v) => update("autoStartRest", v)}
+                        />
+                        <Divider />
+                        <ToggleRow
+                            label="Calorie Analytics"
+                            sublabel="Real-time estimate of energy burned"
+                            icon="flame-outline"
+                            value={settings.showCalories}
+                            onToggle={(v) => update("showCalories", v)}
+                        />
+                        <Divider />
+                        <ToggleRow
+                            label="Mindset Cues"
+                            sublabel="Motivational quotes during rest"
+                            icon="bulb-outline"
+                            value={settings.restMindset}
+                            onToggle={(v) => update("restMindset", v)}
+                        />
+                    </View>
+                </Disclosure>
+                <Disclosure title="Set logging and units" icon="clipboard-outline" inset={20}>
+                    <View style={styles.card}>
+                        <ToggleRow
+                            label="Set Logging"
+                            sublabel="Prompt for performance after every set"
+                            icon="create-outline"
+                            value={settings.setLoggingEnabled}
+                            onToggle={(v) => update("setLoggingEnabled", v)}
+                        />
+                        <Divider />
+                        <View style={styles.chipSection}>
+                            <View style={styles.chipLabelRow}>
+                                <Ionicons name="scale-outline" size={16} color={COLORS.textMuted} />
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.chipLabel}>MASS UNIT</Text>
+                                    <Text style={styles.chipSub}>Metric system for logging & tracking</Text>
+                                </View>
+                            </View>
+                            <View style={styles.chipRow}>
+                                {WEIGHT_UNITS.map((u) => (
+                                    <TouchableOpacity
+                                        key={u.val}
+                                        style={[styles.chip, settings.weightUnit === u.val && styles.chipActive]}
+                                        onPress={() => update("weightUnit", u.val)}
+                                        activeOpacity={0.75}
+                                    >
+                                        <Text style={[styles.chipText, settings.weightUnit === u.val && styles.chipTextActive]}>
+                                            {u.label}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
                             </View>
                         </View>
-                        <View style={styles.chipRow}>
-                            {WEIGHT_UNITS.map((u) => (
+                    </View>
+                </Disclosure>
+                <Disclosure title="Sound, voice and vibration" icon="volume-medium-outline" inset={20}>
+                    <View style={styles.card}>
+                        <ToggleRow
+                            label="Haptic Feedback"
+                            sublabel="Vibration cues during sessions"
+                            icon="finger-print-outline"
+                            value={settings.vibrationEnabled}
+                            onToggle={(v) => update("vibrationEnabled", v)}
+                        />
+                        <Divider />
+                        <ToggleRow
+                            label="Voice Guidance"
+                            sublabel="Exercise and rest audio cues"
+                            icon="mic-outline"
+                            value={settings.soundEnabled}
+                            onToggle={(v) => {
+                                update("soundEnabled", v);
+                                setAudioSettings({ ...settings, soundEnabled: v });
+                            }}
+                        />
+                        {settings.soundEnabled && (
+                            <>
+                                <Divider />
                                 <TouchableOpacity
-                                    key={u.val}
-                                    style={[styles.chip, settings.weightUnit === u.val && styles.chipActive]}
-                                    onPress={() => update("weightUnit", u.val)}
+                                    style={styles.voicePickerRow}
+                                    onPress={() => {
+                                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                        setShowVoiceModal(true);
+                                    }}
                                     activeOpacity={0.75}
                                 >
-                                    <Text style={[styles.chipText, settings.weightUnit === u.val && styles.chipTextActive]}>
-                                        {u.label}
-                                    </Text>
+                                    <View style={styles.voicePickerIconBox}>
+                                        <Ionicons name="volume-high" size={17} color={COLORS.primary} />
+                                    </View>
+                                    <View style={styles.voicePickerInfo}>
+                                        <Text style={styles.voicePickerLabel}>WORKOUT VOICE & PACE</Text>
+                                        <Text style={styles.voicePickerSub} numberOfLines={1}>
+                                            {settings.workoutVoiceName || "Device Default Voice"} · {settings.workoutVoiceRate ? `${settings.workoutVoiceRate}x` : "0.95x"}
+                                        </Text>
+                                    </View>
+                                    <View style={styles.voicePickerAction}>
+                                        <Text style={styles.voicePickerActionText}>CONFIGURE</Text>
+                                        <Ionicons name="chevron-forward" size={14} color={COLORS.textSub} />
+                                    </View>
                                 </TouchableOpacity>
-                            ))}
-                        </View>
+                            </>
+                        )}
                     </View>
-                </View>
-
-                <SectionLabel title="PREFERENCES" icon="pulse-outline" />
-                <View style={styles.card}>
-                    <ToggleRow
-                        label="Haptic Feedback"
-                        sublabel="Vibration cues during sessions"
-                        icon="finger-print-outline"
-                        value={settings.vibrationEnabled}
-                        onToggle={(v) => update("vibrationEnabled", v)}
-                    />
-                    <Divider />
-                    <ToggleRow
-                        label="Voice Guidance"
-                        sublabel="Exercise and rest audio cues"
-                        icon="mic-outline"
-                        value={settings.soundEnabled}
-                        onToggle={(v) => {
-                            update("soundEnabled", v);
-                            setAudioSettings({ ...settings, soundEnabled: v });
-                        }}
-                    />
-                    {settings.soundEnabled && (
-                        <>
-                            <Divider />
-                            <TouchableOpacity
-                                style={styles.voicePickerRow}
-                                onPress={() => {
-                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                    setShowVoiceModal(true);
-                                }}
-                                activeOpacity={0.75}
-                            >
-                                <View style={styles.voicePickerIconBox}>
-                                    <Ionicons name="volume-high" size={17} color={COLORS.primary} />
+                </Disclosure>
+                <Disclosure title="Extra rest time" icon="time-outline" inset={20}>
+                    <View style={styles.card}>
+                        <View style={styles.chipSection}>
+                            <View style={styles.chipLabelRow}>
+                                <Ionicons name="add-circle-outline" size={16} color={COLORS.textMuted} />
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.chipLabel}>RECOVERY OFFSET</Text>
+                                    <Text style={styles.chipSub}>Global extension for recovery phases</Text>
                                 </View>
-                                <View style={styles.voicePickerInfo}>
-                                    <Text style={styles.voicePickerLabel}>WORKOUT VOICE & PACE</Text>
-                                    <Text style={styles.voicePickerSub} numberOfLines={1}>
-                                        {settings.workoutVoiceName || "Device Default Voice"} · {settings.workoutVoiceRate ? `${settings.workoutVoiceRate}x` : "0.95x"}
-                                    </Text>
-                                </View>
-                                <View style={styles.voicePickerAction}>
-                                    <Text style={styles.voicePickerActionText}>CONFIGURE</Text>
-                                    <Ionicons name="chevron-forward" size={14} color={COLORS.textSub} />
-                                </View>
-                            </TouchableOpacity>
-                        </>
-                    )}
-                </View>
-
-
-
-                <SectionLabel title="REST ALLOCATION" icon="bed-outline" />
-                <View style={styles.card}>
-                    <View style={styles.chipSection}>
-                        <View style={styles.chipLabelRow}>
-                            <Ionicons name="add-circle-outline" size={16} color={COLORS.textMuted} />
-                            <View style={{ flex: 1 }}>
-                                <Text style={styles.chipLabel}>RECOVERY OFFSET</Text>
-                                <Text style={styles.chipSub}>Global extension for recovery phases</Text>
+                            </View>
+                            <View style={styles.chipRow}>
+                                {REST_OPTIONS.map((opt) => (
+                                    <TouchableOpacity
+                                        key={opt.val}
+                                        style={[styles.chip, settings.extraRestSec === opt.val && styles.chipActive]}
+                                        onPress={() => update("extraRestSec", opt.val)}
+                                        activeOpacity={0.75}
+                                    >
+                                        <Text style={[styles.chipText, settings.extraRestSec === opt.val && styles.chipTextActive]}>
+                                            {opt.label}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
                             </View>
                         </View>
-                        <View style={styles.chipRow}>
-                            {REST_OPTIONS.map((opt) => (
-                                <TouchableOpacity
-                                    key={opt.val}
-                                    style={[styles.chip, settings.extraRestSec === opt.val && styles.chipActive]}
-                                    onPress={() => update("extraRestSec", opt.val)}
-                                    activeOpacity={0.75}
-                                >
-                                    <Text style={[styles.chipText, settings.extraRestSec === opt.val && styles.chipTextActive]}>
-                                        {opt.label}
-                                    </Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
                     </View>
-                </View>
-
+                </Disclosure>
                 <SectionLabel title="STREAK PROTECTION" icon="flame-outline" />
                 <View style={[styles.card, { paddingVertical: 10 }]}>
                     <ToggleRow
                         label="Enable Streak Insurance"
-                        sublabel="Allows you to manually freeze your streak for recovery days"
+                        sublabel="Protect one day or schedule a longer break"
                         icon="shield-checkmark-outline"
                         value={settings.streakFreezeEnabled}
                         onToggle={(v) => update("streakFreezeEnabled", v)}
@@ -420,8 +366,7 @@ export default function SettingsScreen({ navigation, route }) {
                             <View style={styles.freezeDivider} />
                             <TouchableOpacity
                                 style={[styles.freezeMainBtn, isFrozenToday && styles.freezeMainBtnActive]}
-                                onPress={handleManualFreeze}
-                                disabled={freezing}
+                                onPress={() => setFreezeReasonModalVisible(true)}
                                 activeOpacity={0.7}
                             >
                                 <View style={[styles.freezeIconCircle, isFrozenToday && { backgroundColor: 'rgba(96,165,250,0.1)' }]}>
@@ -433,12 +378,10 @@ export default function SettingsScreen({ navigation, route }) {
                                 </View>
                                 <View style={{ flex: 1 }}>
                                     <Text style={[styles.freezeActionTitle, isFrozenToday && { color: "#60A5FA" }]}>
-                                        {isFrozenToday ? "STREAK CURRENTLY FROZEN" : "ACTIVATE FREEZE FOR TODAY"}
+                                        {isFrozenToday ? "MANAGE STREAK FREEZE" : "PLAN A STREAK FREEZE"}
                                     </Text>
                                     <Text style={styles.freezeActionSub}>
-                                        {isFrozenToday
-                                            ? (todayFreezeReason ? `Protected for today • ${todayFreezeReason}` : "Progress is protected until tomorrow.")
-                                            : "Use this if you can't work out today."}
+                                        {freezeSummary(freezeLog)}
                                     </Text>
                                 </View>
                                 {isFrozenToday && (
@@ -449,11 +392,10 @@ export default function SettingsScreen({ navigation, route }) {
                     )}
                 </View>
 
-                <SectionLabel title="REMINDERS" icon="notifications-outline" />
-                <View
-                    style={styles.card}
-                    onLayout={(e) => { notificationsY.current = e.nativeEvent.layout.y; }}
-                >
+                <View onLayout={e => { notificationsY.current = e.nativeEvent.layout.y; }}>
+                    <SectionLabel title="REMINDERS" icon="notifications-outline" />
+                </View>
+                <View style={styles.card}>
                     <ToggleRow
                         label="Daily Reminder"
                         sublabel="Notification to stay on track"
@@ -531,241 +473,241 @@ export default function SettingsScreen({ navigation, route }) {
                     )}
                 </View>
 
-                <SectionLabel title="ABOUT" icon="cloud-download-outline" />
-                <View style={styles.card}>
-                    <InfoRow
-                        label="App Version"
-                        value={APP_VERSION || "1.0.0"}
-                        icon="layers-outline"
-                    />
-                    <Divider />
-                    <InfoRow
-                        label="Channel"
-                        value={__DEV__ ? "development" : (Updates.channel || "production")}
-                        icon="git-branch-outline"
-                    />
-                    <Divider />
-                    <InfoRow
-                        label="Running Update ID"
-                        value={__DEV__ ? "DEV" : (updateId ? updateId.slice(0, 8).toUpperCase() : "EMBEDDED")}
-                        icon="finger-print-outline"
-                    />
-                    <Divider />
-                    <TouchableOpacity
-                        style={styles.toggleRow}
-                        activeOpacity={0.7}
-                        onPress={() => Share.share({ message: "💪 CONQUER ONE — Elite Training Program. Train like a champion!\n\nDownload: https://conquer-one.app", title: "CONQUER ONE" })}
-                    >
-                        <View style={styles.toggleIconWrap}>
-                            <Ionicons name="share-social-outline" size={18} color={COLORS.textSub} />
-                        </View>
-                        <View style={styles.toggleInfo}>
-                            <Text style={styles.toggleLabel}>SHARE APP</Text>
-                            <Text style={styles.toggleSub}>Invite friends to train with ConquerONE</Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.1)" />
-                    </TouchableOpacity>
-                    <Divider />
-                    <TouchableOpacity
-                        style={styles.toggleRow}
-                        activeOpacity={0.7}
-                        onPress={() => Linking.openURL("mailto:support@conquer-one.app?subject=CONQUER ONE - SUPPORT REQUEST")}
-                    >
-                        <View style={styles.toggleIconWrap}>
-                            <Ionicons name="help-buoy-outline" size={18} color={COLORS.textSub} />
-                        </View>
-                        <View style={styles.toggleInfo}>
-                            <Text style={styles.toggleLabel}>CONTACT SUPPORT</Text>
-                            <Text style={styles.toggleSub}>Direct channel to the engineering team</Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.1)" />
-                    </TouchableOpacity>
-                    <Divider />
-                    <TouchableOpacity
-                        style={styles.toggleRow}
-                        activeOpacity={0.7}
-                        onPress={() => Linking.openURL("mailto:support@conquer-one.app?subject=BUG REPORT - v2.0.0")}
-                    >
-                        <View style={styles.toggleIconWrap}>
-                            <Ionicons name="bug-outline" size={18} color={COLORS.textSub} />
-                        </View>
-                        <View style={styles.toggleInfo}>
-                            <Text style={styles.toggleLabel}>BUG REPORT</Text>
-                            <Text style={styles.toggleSub}>Report technical anomalies in the system</Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.1)" />
-                    </TouchableOpacity>
-                    <Divider />
-                    <TouchableOpacity
-                        style={styles.updateCheckRow}
-                        activeOpacity={0.7}
-                        onPress={async () => {
-                            setUpdateStatus("checking");
-                            try {
-                                const result = await Updates.checkForUpdateAsync();
-                                if (result.isAvailable) {
-                                    setUpdateStatus("available");
-                                    setIsDownloadingUpdate(true);
-                                    try {
-                                        await Updates.fetchUpdateAsync();
-                                        setTimeout(() => {
-                                            Updates.reloadAsync();
-                                        }, 2000);
-                                    } catch (fetchErr) {
-                                        console.warn("Fetch failed", fetchErr);
-                                        setIsDownloadingUpdate(false);
-                                        setUpdateStatus("error");
+                <Disclosure title="About and updates" icon="cloud-download-outline" inset={20}>
+                    <View style={styles.card}>
+                        <InfoRow
+                            label="App Version"
+                            value={APP_VERSION || "1.0.0"}
+                            icon="layers-outline"
+                        />
+                        <Divider />
+                        <InfoRow
+                            label="Channel"
+                            value={__DEV__ ? "development" : (Updates.channel || "production")}
+                            icon="git-branch-outline"
+                        />
+                        <Divider />
+                        <InfoRow
+                            label="Running Update ID"
+                            value={__DEV__ ? "DEV" : (updateId ? updateId.slice(0, 8).toUpperCase() : "EMBEDDED")}
+                            icon="finger-print-outline"
+                        />
+                        <Divider />
+                        <TouchableOpacity
+                            style={styles.toggleRow}
+                            activeOpacity={0.7}
+                            onPress={() => Share.share({ message: "💪 CONQUER ONE — Elite Training Program. Train like a champion!\n\nDownload: https://conquer-one.app", title: "CONQUER ONE" })}
+                        >
+                            <View style={styles.toggleIconWrap}>
+                                <Ionicons name="share-social-outline" size={18} color={COLORS.textSub} />
+                            </View>
+                            <View style={styles.toggleInfo}>
+                                <Text style={styles.toggleLabel}>SHARE APP</Text>
+                                <Text style={styles.toggleSub}>Invite friends to train with ConquerONE</Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.1)" />
+                        </TouchableOpacity>
+                        <Divider />
+                        <TouchableOpacity
+                            style={styles.toggleRow}
+                            activeOpacity={0.7}
+                            onPress={() => Linking.openURL("mailto:support@conquer-one.app?subject=CONQUER ONE - SUPPORT REQUEST")}
+                        >
+                            <View style={styles.toggleIconWrap}>
+                                <Ionicons name="help-buoy-outline" size={18} color={COLORS.textSub} />
+                            </View>
+                            <View style={styles.toggleInfo}>
+                                <Text style={styles.toggleLabel}>CONTACT SUPPORT</Text>
+                                <Text style={styles.toggleSub}>Direct channel to the engineering team</Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.1)" />
+                        </TouchableOpacity>
+                        <Divider />
+                        <TouchableOpacity
+                            style={styles.toggleRow}
+                            activeOpacity={0.7}
+                            onPress={() => Linking.openURL("mailto:support@conquer-one.app?subject=BUG REPORT - v2.0.0")}
+                        >
+                            <View style={styles.toggleIconWrap}>
+                                <Ionicons name="bug-outline" size={18} color={COLORS.textSub} />
+                            </View>
+                            <View style={styles.toggleInfo}>
+                                <Text style={styles.toggleLabel}>BUG REPORT</Text>
+                                <Text style={styles.toggleSub}>Report technical anomalies in the system</Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.1)" />
+                        </TouchableOpacity>
+                        <Divider />
+                        <TouchableOpacity
+                            style={styles.updateCheckRow}
+                            activeOpacity={0.7}
+                            onPress={async () => {
+                                setUpdateStatus("checking");
+                                try {
+                                    const result = await Updates.checkForUpdateAsync();
+                                    if (result.isAvailable) {
+                                        setUpdateStatus("available");
+                                        setIsDownloadingUpdate(true);
+                                        try {
+                                            await Updates.fetchUpdateAsync();
+                                            setTimeout(() => {
+                                                Updates.reloadAsync();
+                                            }, 2000);
+                                        } catch (fetchErr) {
+                                            console.warn("Fetch failed", fetchErr);
+                                            setIsDownloadingUpdate(false);
+                                            setUpdateStatus("error");
+                                        }
+                                    } else {
+                                        setUpdateStatus("latest");
+                                        setTimeout(() => setUpdateStatus("idle"), 3000);
                                     }
-                                } else {
-                                    setUpdateStatus("latest");
+                                } catch (e) {
+                                    setUpdateStatus("error");
+                                    setIsDownloadingUpdate(false);
                                     setTimeout(() => setUpdateStatus("idle"), 3000);
                                 }
-                            } catch (e) {
-                                setUpdateStatus("error");
-                                setIsDownloadingUpdate(false);
-                                setTimeout(() => setUpdateStatus("idle"), 3000);
+                            }}
+                        >
+                            <Ionicons
+                                name={
+                                    updateStatus === "checking" ? "sync-outline" :
+                                        updateStatus === "available" ? "download-outline" :
+                                            updateStatus === "latest" ? "checkmark-circle-outline" :
+                                                updateStatus === "error" ? "alert-circle-outline" :
+                                                    "refresh-outline"
+                                }
+                                size={18}
+                                color={
+                                    updateStatus === "latest" ? "#A0A0A0" :
+                                        updateStatus === "error" ? COLORS.accent :
+                                            COLORS.textSub
+                                }
+                            />
+                            <Text style={[
+                                styles.updateCheckText,
+                                updateStatus === "latest" && { color: "#A0A0A0" },
+                                updateStatus === "error" && { color: COLORS.accent },
+                            ]}>
+                                {updateStatus === "checking" ? "CHECKING..." :
+                                    updateStatus === "available" ? "DOWNLOADING..." :
+                                        updateStatus === "latest" ? "UP TO DATE" :
+                                            updateStatus === "error" ? "CHECK FAILED" :
+                                                "CHECK FOR UPDATES"}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+                </Disclosure>
+                <Disclosure title="Legal and safety" icon="shield-checkmark-outline" inset={20}>
+                    <View style={styles.card}>
+                        <TouchableOpacity
+                            style={styles.toggleRow}
+                            activeOpacity={0.7}
+                            onPress={() => setLegalModal({ visible: true, title: "TERMS OF USE", content: TERMS_CONTENT })}
+                        >
+                            <View style={styles.toggleIconWrap}>
+                                <Ionicons name="document-text-outline" size={18} color={COLORS.textSub} />
+                            </View>
+                            <View style={styles.toggleInfo}>
+                                <Text style={styles.toggleLabel}>TERMS OF USE</Text>
+                                <Text style={styles.toggleSub}>Review our usage agreement</Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.1)" />
+                        </TouchableOpacity>
+
+                        <View style={styles.divider} />
+
+                        <TouchableOpacity
+                            style={styles.toggleRow}
+                            activeOpacity={0.7}
+                            onPress={() => setLegalModal({ visible: true, title: "HEALTH DISCLAIMER", content: DISCLAIMER_CONTENT })}
+                        >
+                            <View style={styles.toggleIconWrap}>
+                                <Ionicons name="medical-outline" size={18} color={COLORS.textSub} />
+                            </View>
+                            <View style={styles.toggleInfo}>
+                                <Text style={styles.toggleLabel}>DISCLAIMER</Text>
+                                <Text style={styles.toggleSub}>Physical safety & risk notice</Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.1)" />
+                        </TouchableOpacity>
+                    </View>
+                </Disclosure>
+                <Disclosure title="Reset or delete data" icon="trash-outline" inset={20}>
+                    <View style={styles.dangerCard}>
+                        <TouchableOpacity
+                            style={styles.dangerRow}
+                            activeOpacity={0.7}
+                            onPress={() =>
+                                showDialog({
+                                    title: "ERASE HISTORY?",
+                                    message: "Permanently delete session archives, streaks, and performance metrics. Control settings persist.",
+                                    confirmText: "CONFIRM ERASURE",
+                                    cancelText: "ABORT",
+                                    isDestructive: true,
+                                    onConfirm: async () => {
+                                        await clearHistory();
+                                        flash();
+                                    }
+                                })
                             }
-                        }}
-                    >
-                        <Ionicons
-                            name={
-                                updateStatus === "checking" ? "sync-outline" :
-                                    updateStatus === "available" ? "download-outline" :
-                                        updateStatus === "latest" ? "checkmark-circle-outline" :
-                                            updateStatus === "error" ? "alert-circle-outline" :
-                                                "refresh-outline"
+                        >
+                            <Ionicons name="trash-outline" size={18} color={COLORS.accent} style={{ marginRight: 16 }} />
+                            <View style={styles.dangerInfo}>
+                                <Text style={styles.dangerLabel}>DELETE HISTORY</Text>
+                                <Text style={styles.dangerSub}>Wipe all workout logs and streaks</Text>
+                            </View>
+                        </TouchableOpacity>
+
+                        <View style={styles.dangerDivider} />
+
+                        <TouchableOpacity
+                            style={styles.dangerRow}
+                            activeOpacity={0.7}
+                            onPress={() =>
+                                showDialog({
+                                    title: "RESET EVERYTHING?",
+                                    message: "All history and settings will be wiped. The app will return to its original state.",
+                                    confirmText: "RESET",
+                                    cancelText: "ABORT",
+                                    isDestructive: true,
+                                    onConfirm: async () => {
+                                        await clearAllData();
+                                        navigation.replace("Onboarding");
+                                    }
+                                })
                             }
-                            size={18}
-                            color={
-                                updateStatus === "latest" ? "#A0A0A0" :
-                                    updateStatus === "error" ? COLORS.accent :
-                                        COLORS.textSub
-                            }
-                        />
-                        <Text style={[
-                            styles.updateCheckText,
-                            updateStatus === "latest" && { color: "#A0A0A0" },
-                            updateStatus === "error" && { color: COLORS.accent },
-                        ]}>
-                            {updateStatus === "checking" ? "CHECKING..." :
-                                updateStatus === "available" ? "DOWNLOADING..." :
-                                    updateStatus === "latest" ? "UP TO DATE" :
-                                        updateStatus === "error" ? "CHECK FAILED" :
-                                            "CHECK FOR UPDATES"}
-                        </Text>
-                    </TouchableOpacity>
-                </View>
-
-                <SectionLabel title="LEGAL & SAFETY" icon="shield-checkmark-outline" />
-                <View style={styles.card}>
-                    <TouchableOpacity
-                        style={styles.toggleRow}
-                        activeOpacity={0.7}
-                        onPress={() => setLegalModal({ visible: true, title: "TERMS OF USE", content: TERMS_CONTENT })}
-                    >
-                        <View style={styles.toggleIconWrap}>
-                            <Ionicons name="document-text-outline" size={18} color={COLORS.textSub} />
-                        </View>
-                        <View style={styles.toggleInfo}>
-                            <Text style={styles.toggleLabel}>TERMS OF USE</Text>
-                            <Text style={styles.toggleSub}>Review our usage agreement</Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.1)" />
-                    </TouchableOpacity>
-
-                    <View style={styles.divider} />
+                        >
+                            <Ionicons name="nuclear-outline" size={18} color={COLORS.accent} style={{ marginRight: 16 }} />
+                            <View style={styles.dangerInfo}>
+                                <Text style={styles.dangerLabel}>FACTORY RESET</Text>
+                                <Text style={styles.dangerSub}>Wipe all data and restart</Text>
+                            </View>
+                        </TouchableOpacity>
+                    </View>
 
                     <TouchableOpacity
-                        style={styles.toggleRow}
-                        activeOpacity={0.7}
-                        onPress={() => setLegalModal({ visible: true, title: "HEALTH DISCLAIMER", content: DISCLAIMER_CONTENT })}
-                    >
-                        <View style={styles.toggleIconWrap}>
-                            <Ionicons name="medical-outline" size={18} color={COLORS.textSub} />
-                        </View>
-                        <View style={styles.toggleInfo}>
-                            <Text style={styles.toggleLabel}>DISCLAIMER</Text>
-                            <Text style={styles.toggleSub}>Physical safety & risk notice</Text>
-                        </View>
-                        <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.1)" />
-                    </TouchableOpacity>
-                </View>
-
-                <SectionLabel title="CRITICAL OPERATIONS" icon="warning-outline" />
-                <View style={styles.dangerCard}>
-                    <TouchableOpacity
-                        style={styles.dangerRow}
-                        activeOpacity={0.7}
-                        onPress={() =>
+                        style={styles.resetBtn}
+                        onPress={() => {
                             showDialog({
-                                title: "ERASE HISTORY?",
-                                message: "Permanently delete session archives, streaks, and performance metrics. Control settings persist.",
-                                confirmText: "CONFIRM ERASURE",
-                                cancelText: "ABORT",
+                                title: "RESTORE DEFAULTS?",
+                                message: "This will reset all settings to their original values. Your workout data will NOT be affected.",
+                                confirmText: "RESET",
+                                cancelText: "CANCEL",
                                 isDestructive: true,
                                 onConfirm: async () => {
-                                    await clearHistory();
+                                    await saveSettings(DEFAULT_SETTINGS);
+                                    setSettings(DEFAULT_SETTINGS);
                                     flash();
                                 }
-                            })
-                        }
-                    >
-                        <Ionicons name="trash-outline" size={18} color={COLORS.accent} style={{ marginRight: 16 }} />
-                        <View style={styles.dangerInfo}>
-                            <Text style={styles.dangerLabel}>DELETE HISTORY</Text>
-                            <Text style={styles.dangerSub}>Wipe all workout logs and streaks</Text>
-                        </View>
-                    </TouchableOpacity>
-
-                    <View style={styles.dangerDivider} />
-
-                    <TouchableOpacity
-                        style={styles.dangerRow}
+                            });
+                        }}
                         activeOpacity={0.7}
-                        onPress={() =>
-                            showDialog({
-                                title: "RESET EVERYTHING?",
-                                message: "All history and settings will be wiped. The app will return to its original state.",
-                                confirmText: "RESET",
-                                cancelText: "ABORT",
-                                isDestructive: true,
-                                onConfirm: async () => {
-                                    await clearAllData();
-                                    navigation.replace("Onboarding");
-                                }
-                            })
-                        }
                     >
-                        <Ionicons name="nuclear-outline" size={18} color={COLORS.accent} style={{ marginRight: 16 }} />
-                        <View style={styles.dangerInfo}>
-                            <Text style={styles.dangerLabel}>FACTORY RESET</Text>
-                            <Text style={styles.dangerSub}>Wipe all data and restart</Text>
-                        </View>
+                        <Ionicons name="refresh-outline" size={14} color={COLORS.textMuted} />
+                        <Text style={styles.resetText}>RESTORE DEFAULT SETTINGS</Text>
                     </TouchableOpacity>
-                </View>
-
-                <TouchableOpacity
-                    style={styles.resetBtn}
-                    onPress={() => {
-                        showDialog({
-                            title: "RESTORE DEFAULTS?",
-                            message: "This will reset all settings to their original values. Your workout data will NOT be affected.",
-                            confirmText: "RESET",
-                            cancelText: "CANCEL",
-                            isDestructive: true,
-                            onConfirm: async () => {
-                                await saveSettings(DEFAULT_SETTINGS);
-                                setSettings(DEFAULT_SETTINGS);
-                                flash();
-                            }
-                        });
-                    }}
-                    activeOpacity={0.7}
-                >
-                    <Ionicons name="refresh-outline" size={14} color={COLORS.textMuted} />
-                    <Text style={styles.resetText}>RESTORE DEFAULT SETTINGS</Text>
-                </TouchableOpacity>
-
+                </Disclosure>
                 <View style={[styles.creditWrap, { paddingBottom: Math.max(insets.bottom, 16) }]}>
                     <Text style={styles.creditText}>BUILT FOR POWER BY <Text style={styles.creditName}>VIVASWAN SHETTY</Text></Text>
                     <Text style={styles.creditVersion}>CONQUER ONE v{APP_VERSION}</Text>
@@ -805,7 +747,12 @@ export default function SettingsScreen({ navigation, route }) {
             <StreakFreezeModal
                 visible={freezeReasonModalVisible}
                 onClose={() => setFreezeReasonModalVisible(false)}
-                onConfirm={handleConfirmFreezeReason}
+                freezeLog={freezeLog}
+                onSaved={async () => {
+                    setFreezeReasonModalVisible(false);
+                    setFreezeLog(await getStreakFreezeLog());
+                    flash();
+                }}
                 currentStreak={streakVal}
             />
         </View>

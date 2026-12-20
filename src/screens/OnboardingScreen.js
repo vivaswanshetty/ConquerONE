@@ -15,17 +15,17 @@ const SLIDES = [
     {
         eyebrow: "WELCOME",
         title: "BUILT FOR\nPROGRESS.",
-        body: "CONQUERONE IS A 6-DAY GYM WORKOUT PROGRAM DESIGNED AROUND YOUR BODY. EVERY REP, EVERY REST, EVERY DAY — TRACKED AUTOMATICALLY.",
+        body: "Start a workout from your library. Follow each set and rest timer at your own pace.",
     },
     {
         eyebrow: "YOUR PLAN",
-        title: "SIX DAYS.\nSIX FOCUSES.",
-        body: "CHEST · BACK · ARMS · ABS · SHOULDERS · LEGS. SCIENCE-BACKED SPLITS WITH BUILT-IN RECOVERY SO YOU NEVER PLATEAU.",
+        title: "YOUR WEEK.\nYOUR PACE.",
+        body: "Explore six training days and a recovery day, or build your own session.",
     },
     {
         eyebrow: "READY",
         title: "LET'S START\nTHE WORK.",
-        body: "YOUR STREAK BEGINS TODAY. EVERY SESSION IS LOGGED, EVERY MILESTONE TRACKED. NO EXCUSES, NO SHORTCUTS.",
+        body: "Log your sets to track strength, streaks and personal records.",
     },
 ];
 

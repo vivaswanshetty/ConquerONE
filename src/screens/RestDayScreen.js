@@ -126,20 +126,6 @@ export default function RestDayScreen({ navigation }) {
                 overScrollMode="never"
                 contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 74 }}
             >
-                {/* ── Hero Section ── */}
-                <View style={styles.hero}>
-                    <View style={styles.eyebrowRow}>
-                        <Text style={styles.eyebrow}>DAY 07 · ACTIVE RESTORATION</Text>
-                        <View style={styles.targetPill}>
-                            <Text style={styles.targetPillText}>FULL RECHARGE</Text>
-                        </View>
-                    </View>
-                    <Text style={styles.title}>PEAK{"\n"}RESTORATION</Text>
-                    <Text style={styles.subtitle}>
-                        Adaptation happens in recovery. Cellular repair, nervous system reset, and hypertrophy solidify today.
-                    </Text>
-                </View>
-
                 {/* ── Segmented Tab Switcher ── */}
                 <View style={styles.zentabs}>
                     <TouchableOpacity
@@ -213,22 +199,13 @@ export default function RestDayScreen({ navigation }) {
                     ))}
                 </View>
 
-                {/* ── Meditation & Breathwork Promo ── */}
-                <TouchableOpacity
-                    style={styles.meditationCard}
-                    activeOpacity={0.85}
-                    onPress={() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)}
-                >
+                <TouchableOpacity style={styles.meditationCard} activeOpacity={0.8}
+                    onPress={() => navigation.navigate("Progress", { initialTab: 3 })}>
                     <View style={styles.meditationContent}>
-                        <View style={styles.medHeaderRow}>
-                            <Text style={styles.medHeader}>MINDFULNESS SESSION</Text>
-                        </View>
-                        <Text style={styles.medTitle}>Guided Breathwork</Text>
-                        <Text style={styles.medSub}>8 MIN · CALM RECOVERY PHASE</Text>
+                        <Text style={styles.medTitle}>Muscle recovery</Text>
+                        <Text style={styles.medSub}>See when you last trained each muscle</Text>
                     </View>
-                    <View style={styles.medIconWrap}>
-                        <Ionicons name="play-circle" size={38} color={COLORS.text} />
-                    </View>
+                    <Ionicons name="chevron-forward" size={20} color={COLORS.text} />
                 </TouchableOpacity>
             </ScrollView>
 
@@ -247,7 +224,7 @@ export default function RestDayScreen({ navigation }) {
                     }}
                     activeOpacity={0.85}
                 >
-                    <Text style={styles.doneBtnText}>COMPLETE REST DAY ›</Text>
+                    <Text style={styles.doneBtnText}>DONE</Text>
                 </TouchableOpacity>
             </View>
         </View>
@@ -289,40 +266,6 @@ const styles = StyleSheet.create({
         fontSize: 9, fontFamily: FAMILY.monoBold, color: COLORS.textSub, letterSpacing: 1,
     },
 
-    hero: {
-        paddingHorizontal: SPACING.base,
-        marginTop: 20,
-        marginBottom: 28,
-    },
-    eyebrowRow: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-        marginBottom: 12,
-    },
-    eyebrow: {
-        fontSize: 9.5, fontFamily: FAMILY.bold, color: COLORS.textMuted,
-        letterSpacing: 2,
-    },
-    targetPill: {
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        borderRadius: RADIUS.sm,
-        borderWidth: 1,
-        borderColor: COLORS.border,
-        backgroundColor: COLORS.bgCard,
-    },
-    targetPillText: {
-        fontSize: 8.5, fontFamily: FAMILY.monoBold, color: COLORS.textSub, letterSpacing: 1,
-    },
-    title: {
-        fontSize: 36, fontFamily: FAMILY.bold, color: COLORS.text,
-        lineHeight: 40, letterSpacing: -0.5,
-    },
-    subtitle: {
-        fontSize: 13, fontFamily: FAMILY.regular, color: COLORS.textSub,
-        lineHeight: 20, marginTop: 14,
-    },
 
     zentabs: {
         flexDirection: "row", paddingHorizontal: SPACING.base, gap: 24, marginBottom: 20,
@@ -415,20 +358,11 @@ const styles = StyleSheet.create({
         backgroundColor: COLORS.bgCard,
     },
     meditationContent: { flex: 1 },
-    medHeaderRow: {
-        marginBottom: 4,
-    },
-    medHeader: {
-        fontSize: 8.5, fontFamily: FAMILY.bold, color: COLORS.textMuted, letterSpacing: 1.5,
-    },
     medTitle: {
         fontSize: 17, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: -0.2, marginBottom: 2,
     },
     medSub: {
         fontSize: 9, fontFamily: FAMILY.mono, color: COLORS.textSub, letterSpacing: 0.5,
-    },
-    medIconWrap: {
-        marginLeft: 12,
     },
 
     footer: {

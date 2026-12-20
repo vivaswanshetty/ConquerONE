@@ -861,7 +861,7 @@ export default function AICoachScreen({ navigation }) {
                 </ScrollView>
 
                 {/* ── Quick Chips ── */}
-                {showChips && !loading && messages.length < 4 && (
+                {showChips && !loading && messages.length <= 1 && (
                     <GHScrollView
                         horizontal
                         showsHorizontalScrollIndicator={false}

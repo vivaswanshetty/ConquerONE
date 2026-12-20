@@ -1,3 +1,4 @@
+import Disclosure from "../components/Disclosure";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
     View, Text, StyleSheet, ScrollView, StatusBar,
@@ -222,55 +223,56 @@ export default function RankScreen({ navigation }) {
                             </View>
                         )}
 
-                        {/* ── Rank Ladder ── */}
-                        <View style={s.ladderSection}>
-                            <Text style={s.sectionTitle}>RANK LADDER</Text>
-                            {RANKS.map((rank) => {
-                                const isAchieved = total >= rank.min;
-                                const isCurrent = rank.title === current.title;
+                        <Disclosure title="Rank ladder" icon="layers-outline">
+                            {/* ── Rank Ladder ── */}
+                            <View style={s.ladderSection}>
+                                {RANKS.map((rank) => {
+                                    const isAchieved = total >= rank.min;
+                                    const isCurrent = rank.title === current.title;
 
-                                return (
-                                    <View
-                                        key={rank.title}
-                                        style={[
-                                            s.ladderRow,
-                                            isCurrent && { borderColor: `${rank.color}80`, backgroundColor: `${rank.color}0D` },
-                                        ]}
-                                    >
-                                        {isCurrent && (
-                                            <View style={[s.ladderLeftSpine, { backgroundColor: rank.color }]} />
-                                        )}
-                                        <View style={[
-                                            s.ladderIcon,
-                                            isCurrent && { borderColor: `${rank.color}66` },
-                                            isAchieved && { backgroundColor: `${rank.color}15` },
-                                        ]}>
-                                            <Ionicons
-                                                name={isAchieved ? rank.icon : "lock-closed-outline"}
-                                                size={16}
-                                                color={isAchieved ? rank.color : COLORS.textMuted}
-                                            />
-                                        </View>
-                                        <View style={{ flex: 1 }}>
-                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                                                <Text style={[s.ladderTitle, { color: isAchieved ? COLORS.text : COLORS.textMuted }]}>{rank.title}</Text>
-                                                {isCurrent && (
-                                                    <View style={[s.currentBadge, { backgroundColor: rank.color, borderColor: rank.color }]}>
-                                                        <Text style={s.currentBadgeText}>YOU</Text>
-                                                    </View>
-                                                )}
+                                    return (
+                                        <View
+                                            key={rank.title}
+                                            style={[
+                                                s.ladderRow,
+                                                isCurrent && { borderColor: `${rank.color}80`, backgroundColor: `${rank.color}0D` },
+                                            ]}
+                                        >
+                                            {isCurrent && (
+                                                <View style={[s.ladderLeftSpine, { backgroundColor: rank.color }]} />
+                                            )}
+                                            <View style={[
+                                                s.ladderIcon,
+                                                isCurrent && { borderColor: `${rank.color}66` },
+                                                isAchieved && { backgroundColor: `${rank.color}15` },
+                                            ]}>
+                                                <Ionicons
+                                                    name={isAchieved ? rank.icon : "lock-closed-outline"}
+                                                    size={16}
+                                                    color={isAchieved ? rank.color : COLORS.textMuted}
+                                                />
                                             </View>
-                                            <Text style={[s.ladderSub, !isAchieved && { opacity: 0.5 }]}>
-                                                {rank.min}+ sessions · {rank.desc.split('.')[0]}
-                                            </Text>
+                                            <View style={{ flex: 1 }}>
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                                    <Text style={[s.ladderTitle, { color: isAchieved ? COLORS.text : COLORS.textMuted }]}>{rank.title}</Text>
+                                                    {isCurrent && (
+                                                        <View style={[s.currentBadge, { backgroundColor: rank.color, borderColor: rank.color }]}>
+                                                            <Text style={s.currentBadgeText}>YOU</Text>
+                                                        </View>
+                                                    )}
+                                                </View>
+                                                <Text style={[s.ladderSub, !isAchieved && { opacity: 0.5 }]}>
+                                                    {rank.min}+ sessions · {rank.desc.split('.')[0]}
+                                                </Text>
+                                            </View>
+                                            {isAchieved && !isCurrent && (
+                                                <Ionicons name="checkmark-circle" size={16} color={rank.color} />
+                                            )}
                                         </View>
-                                        {isAchieved && !isCurrent && (
-                                            <Ionicons name="checkmark-circle" size={16} color={rank.color} />
-                                        )}
-                                    </View>
-                                );
-                            })}
-                        </View>
+                                    );
+                                })}
+                            </View>
+                        </Disclosure>
                     </>
                 ) : (
                     <>
@@ -401,44 +403,22 @@ export default function RankScreen({ navigation }) {
                             })}
                         </View>
 
-                        {/* ── Strength Tiers Legend ── */}
-                        <View style={s.tiersLegendBox}>
-                            <Text style={s.tiersLegendTitle}>STRENGTH DIVISIONS</Text>
-                            <View style={s.tiersLegendRow}>
-                                {TIERS.map((tier) => (
-                                    <View key={tier.key} style={s.tierLegendItem}>
-                                        <View style={[s.tierLegendDot, { backgroundColor: tier.color }]} />
-                                        <Text style={s.tierLegendText}>{tier.label}</Text>
-                                    </View>
-                                ))}
+                        <Disclosure title="Strength divisions" icon="barbell-outline">
+                            {/* ── Strength Tiers Legend ── */}
+                            <View style={s.tiersLegendBox}>
+                                <View style={s.tiersLegendRow}>
+                                    {TIERS.map((tier) => (
+                                        <View key={tier.key} style={s.tierLegendItem}>
+                                            <View style={[s.tierLegendDot, { backgroundColor: tier.color }]} />
+                                            <Text style={s.tierLegendText}>{tier.label}</Text>
+                                        </View>
+                                    ))}
+                                </View>
                             </View>
-                        </View>
+                        </Disclosure>
                     </>
                 )}
 
-                {/* ── Primary CTA Button ── */}
-                <View style={s.ctaContainer}>
-                    <TouchableOpacity
-                        style={s.primaryCta}
-                        activeOpacity={0.85}
-                        onPress={() => {
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                            navigation.goBack();
-                        }}
-                    >
-                        <Text style={s.primaryCtaText}>CONTINUE TRAINING ›</Text>
-                    </TouchableOpacity>
-                </View>
-
-                {/* ── Footer ── */}
-                <View style={s.footer}>
-                    <Text style={s.footerText}>
-                        {nextRank
-                            ? `${sessionsToNext} sessions away from ${nextRank.title}.\nEvery rep counts.`
-                            : `You've reached the pinnacle.\nYou are the standard.`
-                        }
-                    </Text>
-                </View>
             </Animated.ScrollView>
         </View>
     );
@@ -554,21 +534,8 @@ const s = StyleSheet.create({
     currentBadgeText: { fontSize: 8, fontFamily: FAMILY.monoBold, color: "#FFFFFF" },
 
     // Primary CTA Button
-    ctaContainer: { marginHorizontal: SPACING.base, marginTop: 10, marginBottom: 8 },
-    primaryCta: {
-        height: 50,
-        borderRadius: RADIUS.md,
-        backgroundColor: COLORS.primary,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    primaryCtaText: {
-        fontSize: 13, fontFamily: FAMILY.bold, color: '#FFFFFF', letterSpacing: 0.8,
-    },
 
     // Footer
-    footer: { alignItems: 'center', paddingTop: 10, paddingBottom: 6, paddingHorizontal: 36 },
-    footerText: { fontSize: 11.5, fontFamily: FAMILY.regular, color: COLORS.textMuted, textAlign: 'center', lineHeight: 17 },
 
     // Tabs
     tabSelector: {
@@ -783,13 +750,6 @@ const s = StyleSheet.create({
         backgroundColor: 'rgba(255, 255, 255, 0.02)',
         borderWidth: 1,
         borderColor: COLORS.border,
-    },
-    tiersLegendTitle: {
-        fontSize: 9,
-        fontFamily: FAMILY.bold,
-        color: COLORS.textMuted,
-        letterSpacing: 1,
-        marginBottom: 8,
     },
     tiersLegendRow: {
         flexDirection: 'row',
