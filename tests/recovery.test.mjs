@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { latestMuscleWork } from "../src/utils/recovery.js";
+import { anterior, posterior, recoveryScale, statusFor } from "../src/data/muscleAnatomy.js";
 
 const catalog = new Map([["row", { muscleGroup: "Back" }], ["plank", { muscleGroup: "Core" }]]);
 const summarize = history => latestMuscleWork(history, catalog, ["Back", "Core", "Chest"], "2026-03-09");
@@ -32,4 +33,25 @@ test("no activity inferred from the schedule, unknown exercises, future or incom
 test("timestamps use the local calendar across the daylight saving change", () => {
     const seconds = new Date(2026, 2, 7, 23, 59).getTime() / 1000;
     assert.equal(summarize([{ completedAt: { seconds }, exercises: [row] }]).Back.days, 2);
+});
+
+test("the front and back maps cover all eleven selectable muscle groups", () => {
+    assert.deepEqual(Object.keys(anterior).sort(),
+        ["Biceps", "Calves", "Chest", "Core", "Forearms", "Quads", "Shoulders"]);
+    assert.deepEqual(Object.keys(posterior).sort(),
+        ["Back", "Calves", "Forearms", "Glutes", "Hamstrings", "Shoulders", "Triceps"]);
+    for (const side of [anterior, posterior]) {
+        for (const region of Object.values(side)) {
+            assert.match(region.outline, /^M[^M]+Z$/);
+        }
+    }
+});
+
+test("each figure and the legend use the same four activity states", () => {
+    assert.equal(statusFor({ days: 0 }).label, "Today");
+    assert.equal(statusFor({ days: 1 }).label, "Yesterday");
+    assert.equal(statusFor({ days: 2 }).label, "2+ days");
+    assert.equal(statusFor({ days: 42 }), statusFor({ days: 2 }));
+    assert.equal(statusFor(undefined).label, "No log");
+    assert.equal(new Set(recoveryScale.map(entry => entry.color)).size, 4);
 });
