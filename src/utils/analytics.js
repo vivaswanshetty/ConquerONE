@@ -3926,7 +3926,7 @@ let _predictiveSummaryCache = {
 
 /**
  * Master Phase 5 Predictive Intelligence summary.
- * Compiles a structured, deterministic payload for UI cards and the Gemini AI coach context.
+ * Compiles a structured, deterministic payload for UI cards and the on-device coach.
  */
 export const getAthletePredictiveSummary = (
     program = null,

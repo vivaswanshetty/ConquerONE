@@ -12,15 +12,9 @@ import * as Haptics from "expo-haptics";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { COLORS, FAMILY, SPACING, RADIUS } from "../utils/theme";
-import { getGeminiCoachResponse, buildAICoachingContext } from "../utils/gemini";
+import { askCoach } from "../utils/coachContext";
 import * as Speech from "expo-speech";
 import { getSettings } from "../utils/settings";
-import {
-    getWorkoutHistory, getBodyStats, getDailyReadiness,
-    getPRRecords, getActiveProgram, getLatestUserBodyweight,
-    getProgramVersions,
-} from "../utils/storage";
-import { getAthletePredictiveSummary } from "../utils/analytics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const { width } = Dimensions.get("window");
@@ -32,7 +26,8 @@ const VOICE_RATE_KEY = "@ai_coach_voice_rate";
 const MAX_SESSIONS = 20;
 
 const ACTION_CHIPS = [
-    { label: "How am I doing today?", icon: "pulse-outline" },
+    { label: "What’s my workout today?", icon: "barbell-outline" },
+    { label: "Show my last workout", icon: "time-outline" },
     { label: "What should I focus on this week?", icon: "flag-outline" },
     { label: "Should I push for a PR today?", icon: "trophy-outline" },
     { label: "Why did the app recommend this?", icon: "help-circle-outline" },
@@ -43,7 +38,7 @@ const ACTION_CHIPS = [
 const WELCOME_MSG = {
     id: "welcome",
     role: "assistant",
-    content: "Hey Athlete! I'm your CONQUER ONE coach. I've been keeping an eye on your progress—you're doing great. What can I help you with today?",
+    content: "I can check your routine, past sets and training trends offline. Ask about a lift by name, or try one of the questions below.",
     time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 };
 
@@ -597,7 +592,7 @@ export default function AICoachScreen({ navigation }) {
         } catch { }
     };
 
-    const saveCurrentSession = async (msgs) => {
+    const saveCurrentSession = async (msgs, id = sessionIdRef.current) => {
         if (msgs.length <= 1) return; // Don't save if only welcome message
         try {
             const existing = await AsyncStorage.getItem(CHAT_HISTORY_KEY);
@@ -606,13 +601,13 @@ export default function AICoachScreen({ navigation }) {
             if (userMsgs.length === 0) return;
 
             const session = {
-                id: sessionIdRef.current,
+                id,
                 date: new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }),
                 preview: userMsgs[0]?.content?.slice(0, 60) || 'Chat Session',
                 messages: msgs,
             };
 
-            const filtered = all.filter(s => s.id !== sessionIdRef.current);
+            const filtered = all.filter(s => s.id !== id);
             const updated = [session, ...filtered].slice(0, MAX_SESSIONS);
             await AsyncStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(updated));
             setSessions(updated);
@@ -637,6 +632,7 @@ export default function AICoachScreen({ navigation }) {
     };
 
     const restoreSession = (session) => {
+        sessionIdRef.current = session.id;
         setMessages(session.messages);
         setShowChips(false);
         setShowHistory(false);
@@ -719,36 +715,10 @@ export default function AICoachScreen({ navigation }) {
         setShowChips(false);
         scrollToBottom();
 
+        const sessionId = sessionIdRef.current;
         try {
-            const chatHistory = messages.map(m => ({ role: m.role, content: m.content }));
-            
-            let athleteContext = null;
-            try {
-                const [wHistory, bStats, rHistory, prs, actProg, progVers, userBW] = await Promise.all([
-                    getWorkoutHistory(),
-                    getBodyStats(),
-                    getDailyReadiness(28),
-                    getPRRecords(),
-                    getActiveProgram(),
-                    getProgramVersions(),
-                    getLatestUserBodyweight(),
-                ]);
-                athleteContext = buildAICoachingContext({
-                    workouts: wHistory,
-                    readinessLogs: rHistory,
-                    activeProgram: actProg,
-                    programVersions: progVers,
-                    bodyStats: bStats,
-                    prRecords: prs,
-                    targetDate: new Date(),
-                    latestBodyweight: userBW,
-                });
-            } catch {
-                // Graceful fallback without context if storage error
-            }
-
-            const response = await getGeminiCoachResponse(userMsg.content, chatHistory, athleteContext);
-
+            const response = await askCoach(userMsg.content, messages);
+            if (sessionId !== sessionIdRef.current) return;
             const aiMsg = {
                 id: (Date.now() + 1).toString(),
                 role: "assistant",
@@ -763,37 +733,24 @@ export default function AICoachScreen({ navigation }) {
             // Auto-save session after each exchange
             saveCurrentSession(allMsgs);
 
-            // Voice readout (only if not muted)
             if (!isMuted) {
                 try {
                     const settings = await getSettings();
-                    if (settings.soundEnabled) {
-                        Speech.speak(response, getSpeechOpts());
+                    if (settings.soundEnabled && sessionId === sessionIdRef.current) {
+                        Speech.speak(response.replace(/\*\*/g, ""), getSpeechOpts());
                     }
                 } catch {
-                    // If settings can't be read, just speak
-                    Speech.speak(response, getSpeechOpts());
+                    // Speech is optional. Keep the written reply when a voice isn't available.
                 }
             }
-        } catch (error) {
-            console.warn('[AICoach] Error:', error.message);
-            let errorContent = "Sorry — I hit a snag. Try again in a second!";
-            if (error.message.includes("NETWORK_ERROR")) {
-                errorContent = "Looks like you're offline. Check your internet and try again!";
-            } else if (error.message.includes("API key") || error.message.includes("401") || error.message.includes("403")) {
-                errorContent = "API key issue — please check your Gemini API key in the .env file.";
-            } else if (error.message.includes("429")) {
-                errorContent = "Too many requests right now. Give it 30 seconds and try again!";
-            } else if (error.message.includes("400")) {
-                errorContent = "Something went wrong with the request. Try sending a shorter message!";
-            }
-            const errMsg = {
+        } catch {
+            if (sessionId !== sessionIdRef.current) return;
+            setMessages(prev => [...prev, {
                 id: (Date.now() + 2).toString(),
                 role: "assistant",
-                content: errorContent,
+                content: "I couldn’t read that training data. Try asking about a day or an exercise by name.",
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            };
-            setMessages(prev => [...prev, errMsg]);
+            }]);
             scrollToBottom();
         } finally {
             setLoading(false);
@@ -817,7 +774,7 @@ export default function AICoachScreen({ navigation }) {
                     <Text style={styles.headerTitle}>AI COACH</Text>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 }}>
                         <View style={styles.statusDot} />
-                        <Text style={styles.headerSub}>ONLINE · INTELLIGENCE</Text>
+                        <Text style={styles.headerSub}>ON DEVICE</Text>
                     </View>
                 </View>
                 <View style={styles.headerActions}>

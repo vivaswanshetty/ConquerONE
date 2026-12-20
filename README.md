@@ -8,7 +8,6 @@
   <img src="https://img.shields.io/badge/React_Native-0.81-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React Native"/>
   <img src="https://img.shields.io/badge/Expo_SDK-54-000000?style=for-the-badge&logo=expo&logoColor=white" alt="Expo SDK"/>
   <img src="https://img.shields.io/badge/Firebase_Auth_%26_DB-v12-FFCA28?style=for-the-badge&logo=firebase&logoColor=black" alt="Firebase"/>
-  <img src="https://img.shields.io/badge/Google_Gemini-2.5_Flash-4285F4?style=for-the-badge&logo=google-gemini&logoColor=white" alt="Gemini AI"/>
   <img src="https://img.shields.io/badge/License-MIT-success?style=for-the-badge" alt="MIT License"/>
 </p>
 
@@ -16,7 +15,7 @@
 
 ## ⚡ Overview
 
-**CONQUER ONE** is a premium, offline-first 6-day gym workout split training application built using React Native and Expo. Tailored for athletes who demand maximum performance, it combines a tactical dark mode and crimson design language with robust cloud synchronization, Health Connect integration, local caching, and custom AI-driven coaching powered by the Google Gemini API.
+**CONQUER ONE** is a premium, offline-first 6-day gym workout split training application built using React Native and Expo. Tailored for athletes who demand maximum performance, it combines a tactical dark mode and crimson design language with robust cloud synchronization, Health Connect integration, local caching, and on-device workout coaching.
 
 > [!IMPORTANT]
 > This project is designed as a standalone, distraction-free companion to serious lifting routines. No social bloat, no subscription walls—just raw performance, precise timers, and automated progression records.
@@ -50,7 +49,7 @@ The interface adheres to an **cyber-athletic** design system:
 *   **CSV Exports:** Easily download your local history as a structured CSV for spreadsheet analytics.
 
 ### 🧠 Experience & Technical Architecture
-*   **Gemini AI Coach:** On-demand workout advice and form analysis with multi-model fallback routines.
+*   **Offline coach** answers questions about planned exercises, technique cues, previous sets, streaks and training trends.
 *   **Smart Streak System:** Encourages consistency with built-in freeze protections for rest/travel days.
 *   **Offline-First & Auto Sync:** Complete offline availability via AsyncStorage. Upon login, a background service auto-synchronizes and reconciles local states with Cloud Firestore.
 *   **Voice Guidance & Haptics:** Hands-free TTS voice cues and custom haptic feedback for set milestones, PR celebrations, and rest timers.
@@ -66,7 +65,7 @@ The interface adheres to an **cyber-athletic** design system:
 | **Authentication** | Firebase Auth v12 (Email + Google Sign-In) |
 | **Database** | Cloud Firestore (Structured collections) |
 | **Local Storage** | AsyncStorage (SQLite-backed local persistence) |
-| **AI Integration** | Google Gemini API (Fallback configuration) |
+| **AI Integration** | Local TF-IDF intent matching and workout analytics |
 | **Device Integration** | React Native Health Connect (Steps & MET Calorie burn) |
 | **Updates & Deploy** | Expo EAS CLI & OTA Updates (Preview/Production channels) |
 
@@ -90,7 +89,8 @@ The interface adheres to an **cyber-athletic** design system:
 │       ├── firestore.js       # Cloud DB reads/writes (user profiles, history logs, streaks)
 │       ├── storage.js         # AsyncStorage offline storage wrapper & cloud hydration
 │       ├── sync.js            # Sync engine linking local history to Cloud Firestore
-│       ├── gemini.js          # Google Gemini AI connection & fallback orchestration
+│       ├── coach.js           # Local question matching and workout replies
+│       ├── coachContext.js    # Local training history and analytics
 │       ├── audio.js           # Voice synthesis (Expo Speech) helper functions
 │       ├── health.js          # Android Health Connect reads (active energy, daily steps)
 │       ├── notifications.js   # Local notification triggers (reminders, streak alerts)
@@ -133,13 +133,15 @@ graph TD
     npm install
     ```
 
-### Environment Configuration
-Create a `.env` file in the root directory:
-```env
-EXPO_PUBLIC_GEMINI_API_KEY=your_google_gemini_api_key_here
-```
-> [!TIP]
-> You can acquire a free or pay-as-you-go Gemini API key from [Google AI Studio](https://aistudio.google.com/).
+### Offline coach
+The coach matches questions to example phrases using TF-IDF and cosine similarity.
+It looks up exercises in the active plan and uses the app’s saved logs for personalized replies.
+It runs in JavaScript without an API key, internet connection or model download.
+It focuses on questions about your training. It cannot diagnose injuries.
+Try “What’s my workout tomorrow?”, “Cable spider curl form” or “What was my bench press PR?”
+Chat sessions stay in local app storage. Normal workout sync and the selected system voice have their own settings.
+
+Run the regression tests with `node --test tests/*.mjs` on Node 22.18 or later.
 
 ### Firebase Setup
 1.  Create a project on the [Firebase Console](https://console.firebase.google.com/).
