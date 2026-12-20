@@ -1344,6 +1344,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
     const phaseDuration = currentPhase?.duration ?? 1;
     const progress = timeLeft / phaseDuration;
     const ex = currentPhase?.exercise;
+    const suggestedLoad = getSuggestedWeight(ex?.name);
 
     const recentLogs = useMemo(() => {
         if (!ex || !history || history.length === 0) return null;
@@ -2025,58 +2026,66 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                             </TouchableOpacity>
                         )}
 
-                        <Disclosure title="Exercise details" icon="information-circle-outline" key={`details-${ex.name}`} summary={[ex.primaryTarget, ex.equipment, ex.tag].filter(Boolean).join(" · ")}>
-                            {ex.image && <View style={styles.workImgBox}><Image source={ex.image} style={styles.workImg} resizeMode="contain" /></View>}
-                            {!!getSuggestedWeight(ex.name) && <Text style={styles.infoPanelBadgeText}>Suggested load · {getSuggestedWeight(ex.name)}</Text>}
-                            {/* Recent Workout Logs */}
-                            {recentLogs ? (
-                                <View style={styles.recentLogsCard}>
-                                    <View style={styles.recentLogsHeader}>
-                                        <Ionicons name="time-outline" size={14} color={COLORS.textMuted} />
-                                        <Text style={styles.recentLogsLabel}>Recent Logs ({recentLogs.date})</Text>
+                        <Disclosure title="Exercise details" icon="information-circle-outline" inset={20}
+                            key={`details-${ex.name}`} summary={[ex.primaryTarget, ex.equipment, ex.tag].filter(Boolean).join(" · ")}>
+                            <View style={styles.exerciseDetails}>
+                                {ex.image && <View style={styles.workImgBox}><Image source={ex.image} style={styles.workImg} resizeMode="contain" /></View>}
+                                {!!suggestedLoad && (
+                                    <View style={styles.loadRow}>
+                                        <Text style={styles.loadLabel}>Suggested load</Text>
+                                        <Text style={styles.loadValue}>{suggestedLoad}</Text>
                                     </View>
-                                    <View style={styles.recentLogsSets}>
-                                        {recentLogs.loggedSets.map((s, i) => {
-                                            let setText = `${s.weightKg > 0 ? displayWeight(s.weightKg, settings.weightUnit) : "—"} × ${s.reps} reps`;
-                                            if (s.loadType === "timed") {
-                                                setText = `${s.durationSec || s.reps || 0}s`;
-                                            } else if (s.loadType === "bodyweight") {
-                                                setText = typeof s.bodyweightKg === "number" && s.bodyweightKg > 0
-                                                    ? `BW (${displayWeight(s.bodyweightKg, settings.weightUnit)}) × ${s.reps}`
-                                                    : `BW × ${s.reps}`;
-                                            } else if (s.loadType === "weighted_bodyweight") {
-                                                setText = `BW +${displayWeight(s.weightKg, settings.weightUnit)} × ${s.reps}`;
-                                            } else if (s.loadType === "assisted_bodyweight") {
-                                                setText = `Assisted -${displayWeight(s.weightKg, settings.weightUnit)} × ${s.reps}`;
-                                            }
-                                            return (
-                                                <View key={i} style={styles.recentSetRow}>
-                                                    <View style={styles.recentSetBadge}>
-                                                        <Text style={styles.recentSetBadgeText}>S{s.set}</Text>
-                                                    </View>
-                                                    <Text style={styles.recentSetText}>{setText}</Text>
-                                                </View>
-                                            );
-                                        })}
-                                    </View>
-                                </View>
-                            ) : null}
-
-                            {/* Form Protocol */}
-                            {isWork && ex.tips?.length > 0 && (
-                                <View style={styles.formCard}>
-                                    <View style={styles.formLabelRow}>
-                                        <Ionicons name="shield-checkmark" size={14} color={COLORS.textSub} />
-                                        <Text style={styles.formLabel}>Technique Tips</Text>
-                                    </View>
-                                    {ex.tips.map((tip, i) => (
-                                        <View key={i} style={styles.tipRow}>
-                                            <View style={styles.tipDot} />
-                                            <Text style={styles.tipText}>{tip}</Text>
+                                )}
+                                {/* Recent Workout Logs */}
+                                {recentLogs ? (
+                                    <View style={styles.recentLogsCard}>
+                                        <View style={styles.recentLogsHeader}>
+                                            <Ionicons name="time-outline" size={14} color={COLORS.textMuted} />
+                                            <Text style={styles.recentLogsLabel}>Recent Logs ({recentLogs.date})</Text>
                                         </View>
-                                    ))}
-                                </View>
-                            )}
+                                        <View style={styles.recentLogsSets}>
+                                            {recentLogs.loggedSets.map((s, i) => {
+                                                let setText = `${s.weightKg > 0 ? displayWeight(s.weightKg, settings.weightUnit) : "—"} × ${s.reps} reps`;
+                                                if (s.loadType === "timed") {
+                                                    setText = `${s.durationSec || s.reps || 0}s`;
+                                                } else if (s.loadType === "bodyweight") {
+                                                    setText = typeof s.bodyweightKg === "number" && s.bodyweightKg > 0
+                                                        ? `BW (${displayWeight(s.bodyweightKg, settings.weightUnit)}) × ${s.reps}`
+                                                        : `BW × ${s.reps}`;
+                                                } else if (s.loadType === "weighted_bodyweight") {
+                                                    setText = `BW +${displayWeight(s.weightKg, settings.weightUnit)} × ${s.reps}`;
+                                                } else if (s.loadType === "assisted_bodyweight") {
+                                                    setText = `Assisted -${displayWeight(s.weightKg, settings.weightUnit)} × ${s.reps}`;
+                                                }
+                                                return (
+                                                    <View key={i} style={styles.recentSetRow}>
+                                                        <View style={styles.recentSetBadge}>
+                                                            <Text style={styles.recentSetBadgeText}>S{s.set}</Text>
+                                                        </View>
+                                                        <Text style={styles.recentSetText}>{setText}</Text>
+                                                    </View>
+                                                );
+                                            })}
+                                        </View>
+                                    </View>
+                                ) : null}
+
+                                {/* Form Protocol */}
+                                {isWork && ex.tips?.length > 0 && (
+                                    <View style={styles.formCard}>
+                                        <View style={styles.formLabelRow}>
+                                            <Ionicons name="shield-checkmark" size={14} color={COLORS.textSub} />
+                                            <Text style={styles.formLabel}>Technique Tips</Text>
+                                        </View>
+                                        {ex.tips.map((tip, i) => (
+                                            <View key={i} style={styles.tipRow}>
+                                                <View style={styles.tipDot} />
+                                                <Text style={styles.tipText}>{tip}</Text>
+                                            </View>
+                                        ))}
+                                    </View>
+                                )}
+                            </View>
                         </Disclosure>
                     </Animated.View>
                 </ScrollView>
@@ -2311,11 +2320,16 @@ const styles = StyleSheet.create({
     },
     logPRText: { flexShrink: 1, fontSize: 12, color: COLORS.text, fontFamily: FAMILY.semibold },
 
+    exerciseDetails: { paddingHorizontal: 20, gap: 16 },
+    loadRow: {
+        flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between",
+        columnGap: 12, rowGap: 4, paddingTop: 4,
+    },
+    loadLabel: { fontSize: 13, fontFamily: FAMILY.medium, color: "#A1A6B1" },
+    loadValue: { maxWidth: "100%", fontSize: 13, fontFamily: FAMILY.semibold, color: COLORS.text },
     formCard: {
-        backgroundColor: COLORS.bgCard, marginTop: 32, marginHorizontal: 20,
-        marginBottom: 20, borderRadius: 24, padding: 20,
+        backgroundColor: COLORS.bgCard, borderRadius: 24, padding: 20,
         borderWidth: 1, borderColor: COLORS.border,
-        width: width - 40,
         overflow: "hidden",
     },
     formLabelRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 },
@@ -2324,15 +2338,10 @@ const styles = StyleSheet.create({
     tipDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: COLORS.textSub, marginTop: 8 },
     tipText: { fontSize: 13, color: COLORS.textSub, flex: 1, lineHeight: 20, fontFamily: FAMILY.regular },
     workImgBox: {
-        width: width - 40, marginHorizontal: 20, height: 180, borderRadius: 24,
-        backgroundColor: COLORS.bgCard,
-        marginTop: 28, overflow: "hidden",
+        height: 180, borderRadius: 24, backgroundColor: COLORS.bgCard, overflow: "hidden",
         borderWidth: 1, borderColor: COLORS.border,
     },
     workImg: { width: "100%", height: "100%" },
-    infoPanelBadgeText: {
-        fontSize: 10.5, fontFamily: FAMILY.medium, color: COLORS.textSub, letterSpacing: 0.2,
-    },
     jumpBtn: {
         width: 36, height: 36, borderRadius: RADIUS.pill,
         backgroundColor: COLORS.bgCard, alignItems: "center", justifyContent: "center",
@@ -2373,17 +2382,15 @@ const styles = StyleSheet.create({
     },
     jumpActivePillText: { fontSize: 9, fontFamily: FAMILY.monoBold, color: COLORS.primary, letterSpacing: 0.5 },
     recentLogsCard: {
-        backgroundColor: COLORS.bgCard, marginTop: 28, marginHorizontal: 20,
-        borderRadius: 24, padding: 20,
+        backgroundColor: COLORS.bgCard, borderRadius: 24, padding: 20,
         borderWidth: 1, borderColor: COLORS.border,
-        width: width - 40,
         overflow: "hidden",
     },
     recentLogsHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 },
-    recentLogsLabel: { fontSize: 11, fontFamily: FAMILY.medium, color: COLORS.textSub },
+    recentLogsLabel: { flexShrink: 1, fontSize: 11, fontFamily: FAMILY.medium, color: COLORS.textSub },
     recentLogsSets: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
     recentSetRow: {
-        flexDirection: "row", alignItems: "center", gap: 8,
+        maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: 8,
         backgroundColor: COLORS.bg, paddingHorizontal: 12, paddingVertical: 7,
         borderRadius: 14, borderWidth: 1, borderColor: COLORS.border,
     },
@@ -2392,7 +2399,7 @@ const styles = StyleSheet.create({
         borderRadius: 8,
     },
     recentSetBadgeText: { fontSize: 9, fontFamily: FAMILY.monoBold, color: COLORS.text },
-    recentSetText: { fontSize: 11, fontFamily: FAMILY.mono, color: COLORS.text },
+    recentSetText: { flexShrink: 1, fontSize: 11, fontFamily: FAMILY.mono, color: COLORS.text },
 
     // Enhanced Loading / Calibration Screen Styles
     loadingCenterContainer: {
