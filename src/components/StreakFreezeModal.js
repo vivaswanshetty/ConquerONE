@@ -1,3 +1,4 @@
+import ResponsiveGrid from "./ResponsiveGrid";
 import React, { useEffect, useState } from "react";
 import {
     Modal, View, Text, StyleSheet, TouchableOpacity, TextInput,
@@ -26,7 +27,7 @@ function Stepper({ label, value, onChange, minimum }) {
                 disabled={minimum} onPress={() => onChange(-1)} style={s.icon}>
                 <Ionicons name="remove" size={18} color={minimum ? "#485260" : ice} />
             </TouchableOpacity>
-            <Text style={s.value}>{value}</Text>
+            <Text adjustsFontSizeToFit numberOfLines={1} style={s.value}>{value}</Text>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Increase ${label}`}
                 onPress={() => onChange(1)} style={s.icon}>
                 <Ionicons name="add" size={18} color={ice} />
@@ -125,12 +126,12 @@ export default function StreakFreezeModal({ visible, onClose, onSaved, freezeLog
                             {[1, 3, 4, 7].map(n => (
                                 <TouchableOpacity key={n} accessibilityRole="button" accessibilityState={{ selected: days === n }}
                                     onPress={() => setDays(n)} style={[s.chip, { flex: 1 }, days === n && s.selected]}>
-                                    <Text style={s.chipText}>{n === 1 ? "1 day" : n + " days"}</Text>
+                                    <Text numberOfLines={1} adjustsFontSizeToFit style={s.chipText}>{n === 1 ? "1 day" : n + " days"}</Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
                         <Text style={s.caption}>REASON</Text>
-                        <View style={s.reasons}>
+                        <ResponsiveGrid minimum={123} columns={2}>
                             {reasons.map(([label, icon]) => (
                                 <TouchableOpacity key={label} accessibilityRole="button" accessibilityState={{ selected: label === reason }}
                                     style={[s.chip, s.reason, label === reason && s.selected]}
@@ -139,7 +140,7 @@ export default function StreakFreezeModal({ visible, onClose, onSaved, freezeLog
                                     <Text style={[s.chipText, { flexShrink: 1 }]}>{label}</Text>
                                 </TouchableOpacity>
                             ))}
-                        </View>
+                        </ResponsiveGrid>
                         <TextInput value={note} onChangeText={setNote} style={s.input} maxLength={160}
                             placeholder={reason === "Other Reason" ? "Your reason" : "Optional note"} placeholderTextColor="#8795A9" />
                         {!!covered && <Text style={s.copy}>Saving replaces the reason on {covered} protected {covered === 1 ? "date" : "dates"} in this range.</Text>}
@@ -171,11 +172,11 @@ const s = StyleSheet.create({
     panel: { backgroundColor: "#080F1988", borderRadius: 16, paddingHorizontal: 12, marginTop: 4 },
     step: { flexDirection: "row", alignItems: "center", minHeight: 50 },
     rule: { height: 1, backgroundColor: "#FFFFFF15" },
-    value: { fontFamily: FAMILY.sans, fontSize: 14, color: "#fff", textAlign: "center", width: 100 },
+    value: { fontFamily: FAMILY.sans, fontSize: 14, color: "#fff", textAlign: "center", maxWidth: 106, flexShrink: 1, minWidth: 80 },
     icon: { width: 42, height: 42, alignItems: "center", justifyContent: "center" },
-    reasons: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 8 },
+
     chip: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 12, minHeight: 40, paddingHorizontal: 7, paddingVertical: 6, borderWidth: 1, borderColor: "#FFFFFF18", backgroundColor: "#FFFFFF06" },
-    reason: { width: "49%", justifyContent: "flex-start", paddingLeft: 10 },
+    reason: { justifyContent: "flex-start", paddingLeft: 10 },
     chipText: { color: "#E4EAF2", fontFamily: FAMILY.sans, fontSize: 12 },
     selected: { borderColor: "#7BC6FF", backgroundColor: "#28517B88" },
     input: { borderRadius: 12, backgroundColor: "#080B11", color: "#fff", fontFamily: FAMILY.body, fontSize: 14, padding: 13, minHeight: 46 },

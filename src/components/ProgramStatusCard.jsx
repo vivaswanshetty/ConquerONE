@@ -1,3 +1,5 @@
+import MetricText from "./MetricText";
+import ResponsiveGrid from "./ResponsiveGrid";
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -74,43 +76,40 @@ export default function ProgramStatusCard({
             </View>
 
             {/* Metrics Matrix */}
-            <View style={styles.metricsGrid}>
+            <ResponsiveGrid columns={4} minimum={75} gap={10} style={styles.metricsGrid}>
                 {/* 1. Adherence */}
                 <View style={styles.metricCell}>
-                    <Text style={styles.metricLabel} numberOfLines={1}>28D ADH</Text>
-                    <Text style={[styles.metricValue, { color: adherenceColor }]} numberOfLines={1}>
+                    <MetricText style={styles.metricLabel}>ADHERENCE</MetricText>
+                    <MetricText style={[styles.metricValue, { color: adherenceColor }]}>
                         {adherence}%
-                    </Text>
-                    <Text style={styles.metricSub} numberOfLines={1}>{completedSess}/{plannedSess} sess</Text>
+                    </MetricText>
+                    <MetricText style={styles.metricSub}>{completedSess}/{plannedSess} sess</MetricText>
                 </View>
 
-                <View style={styles.divider} />
 
                 {/* 2. Set Completion */}
                 <View style={styles.metricCell}>
-                    <Text style={styles.metricLabel} numberOfLines={1}>SETS COMPL</Text>
-                    <Text style={styles.metricValue} numberOfLines={1}>{setRatio}%</Text>
-                    <Text style={styles.metricSub} numberOfLines={1}>{workingSets} sets</Text>
+                    <MetricText style={styles.metricLabel}>SETS DONE</MetricText>
+                    <MetricText style={styles.metricValue}>{setRatio}%</MetricText>
+                    <MetricText style={styles.metricSub}>{workingSets} sets</MetricText>
                 </View>
 
-                <View style={styles.divider} />
 
                 {/* 3. Progression Rate */}
                 <View style={styles.metricCell}>
-                    <Text style={styles.metricLabel} numberOfLines={1}>PROGRESS</Text>
-                    <Text style={[styles.metricValue, { color: "#30D158" }]} numberOfLines={1}>{progRatio}%</Text>
-                    <Text style={styles.metricSub} numberOfLines={1}>{progressingMvmts} mvmts</Text>
+                    <MetricText style={styles.metricLabel}>PROGRESS</MetricText>
+                    <MetricText style={[styles.metricValue, { color: "#30D158" }]}>{progRatio}%</MetricText>
+                    <MetricText style={styles.metricSub}>{progressingMvmts} lifts</MetricText>
                 </View>
 
-                <View style={styles.divider} />
 
                 {/* 4. Frequency */}
                 <View style={styles.metricCell}>
-                    <Text style={styles.metricLabel} numberOfLines={1}>FREQUENCY</Text>
-                    <Text style={styles.metricValue} numberOfLines={1}>{freq}</Text>
-                    <Text style={styles.metricSub} numberOfLines={1}>sess / wk</Text>
+                    <MetricText style={styles.metricLabel}>FREQUENCY</MetricText>
+                    <MetricText style={styles.metricValue}>{freq}</MetricText>
+                    <MetricText style={styles.metricSub}>sess / wk</MetricText>
                 </View>
-            </View>
+            </ResponsiveGrid>
         </View>
     );
 }
@@ -177,25 +176,14 @@ const styles = StyleSheet.create({
         textAlignVertical: "center",
     },
     metricsGrid: {
-        flexDirection: "row",
-        alignItems: "center",
-        backgroundColor: "#0A0A0D",
-        borderRadius: RADIUS.sm,
-        paddingVertical: 10,
-        paddingHorizontal: 4,
-        borderWidth: 1,
-        borderColor: "rgba(255, 255, 255, 0.09)",
+        backgroundColor: "#0A0A0D", borderRadius: RADIUS.sm, paddingVertical: 12,
+        paddingHorizontal: 6, borderWidth: 1, borderColor: "#FFFFFF17",
     },
     metricCell: {
         flex: 1,
         alignItems: "center",
         justifyContent: "center",
         paddingHorizontal: 2,
-    },
-    divider: {
-        width: 1,
-        height: 26,
-        backgroundColor: "rgba(255, 255, 255, 0.07)",
     },
     metricLabel: {
         fontSize: 8,

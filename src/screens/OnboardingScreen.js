@@ -121,19 +121,19 @@ export default function OnboardingScreen({ navigation }) {
                     {page < SLIDES.length - 1 ? (
                         <View style={styles.btnRow}>
                             <TouchableOpacity onPress={finish} activeOpacity={0.6}>
-                                <Text style={styles.skipText}>SKIP</Text>
+                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.skipText}>SKIP</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                                 style={[styles.nextBtn, { backgroundColor: COLORS.primary }]}
                                 onPress={() => goTo(page + 1)}
                                 activeOpacity={0.85}
                             >
-                                <Text style={[styles.nextBtnText, { color: "#fff" }]}>NEXT</Text>
+                                <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.nextBtnText, { color: "#fff" }]}>NEXT</Text>
                             </TouchableOpacity>
                         </View>
                     ) : (
                         <TouchableOpacity style={[styles.startBtn, { backgroundColor: COLORS.primary }]} onPress={finish} activeOpacity={0.85}>
-                            <Text style={[styles.startBtnText, { color: "#fff" }]}>GET STARTED</Text>
+                            <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.startBtnText, { color: "#fff" }]}>GET STARTED</Text>
                         </TouchableOpacity>
                     )}
                 </View>
@@ -187,6 +187,7 @@ const styles = StyleSheet.create({
         justifyContent: "space-between",
     },
     skipText: {
+        flexShrink: 1,
         fontSize: 12, fontFamily: FAMILY.medium,
         color: "rgba(255,255,255,0.3)", letterSpacing: 2,
     },
@@ -196,6 +197,7 @@ const styles = StyleSheet.create({
         backgroundColor: "#fff",
     },
     nextBtnText: {
+        flexShrink: 1,
         fontSize: 12, fontFamily: FAMILY.bold,
         color: "#000", letterSpacing: 1.5,
     },
@@ -206,6 +208,7 @@ const styles = StyleSheet.create({
         alignItems: "center",
     },
     startBtnText: {
+        flexShrink: 1,
         fontSize: 14, fontFamily: FAMILY.bold,
         color: "#000", letterSpacing: 2.5,
     },

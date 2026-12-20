@@ -1,3 +1,4 @@
+import MetricText from "../components/MetricText";
 import Disclosure from "../components/Disclosure";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
@@ -92,7 +93,7 @@ export default function RankScreen({ navigation }) {
                 >
                     <Ionicons name="chevron-back" size={20} color={COLORS.text} />
                 </TouchableOpacity>
-                <Text style={s.headerTitle}>RANK & PROGRESSION</Text>
+                <Text adjustsFontSizeToFit numberOfLines={1} style={s.headerTitle}>RANK & PROGRESSION</Text>
                 <View style={{ width: 36 }} />
             </View>
 
@@ -112,7 +113,7 @@ export default function RankScreen({ navigation }) {
                         color={activeTab === "RANKS" ? COLORS.primary : COLORS.textMuted}
                         style={{ marginRight: 6 }}
                     />
-                    <Text style={[s.tabBtnText, activeTab === "RANKS" && s.tabBtnTextActive]}>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={[s.tabBtnText, activeTab === "RANKS" && s.tabBtnTextActive]}>
                         WARRIOR RANKS
                     </Text>
                 </TouchableOpacity>
@@ -131,7 +132,7 @@ export default function RankScreen({ navigation }) {
                         color={activeTab === "STANDARDS" ? COLORS.primary : COLORS.textMuted}
                         style={{ marginRight: 6 }}
                     />
-                    <Text style={[s.tabBtnText, activeTab === "STANDARDS" && s.tabBtnTextActive]}>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={[s.tabBtnText, activeTab === "STANDARDS" && s.tabBtnTextActive]}>
                         STRENGTH STANDARDS
                     </Text>
                 </TouchableOpacity>
@@ -167,7 +168,7 @@ export default function RankScreen({ navigation }) {
                                 </View>
                             </View>
 
-                            <Text style={s.heroTitle}>{current.title}</Text>
+                            <Text adjustsFontSizeToFit numberOfLines={1} style={s.heroTitle}>{current.title}</Text>
                             <Text style={s.heroName}>{displayName}</Text>
                             <Text style={s.heroDesc}>{current.desc}</Text>
 
@@ -178,8 +179,8 @@ export default function RankScreen({ navigation }) {
                                         <View style={[s.progressBarFill, { width: `${progressInRank * 100}%`, backgroundColor: activeRankColor }]} />
                                     </View>
                                     <View style={s.progressLabels}>
-                                        <Text style={s.progressText}>{total} / {nextRank.min} SESSIONS</Text>
-                                        <Text style={s.progressPercentText}>{Math.round(progressInRank * 100)}%</Text>
+                                        <Text adjustsFontSizeToFit numberOfLines={1} style={s.progressText}>{total} / {nextRank.min} SESSIONS</Text>
+                                        <Text adjustsFontSizeToFit numberOfLines={1} style={s.progressPercentText}>{Math.round(progressInRank * 100)}%</Text>
                                     </View>
                                 </View>
                             )}
@@ -189,18 +190,18 @@ export default function RankScreen({ navigation }) {
                         <View style={s.statsRow}>
                             <View style={s.statBox}>
                                 <Ionicons name="barbell-outline" size={16} color={COLORS.textSub} />
-                                <Text style={s.statVal}>{total}</Text>
-                                <Text style={s.statLbl}>SESSIONS</Text>
+                                <MetricText style={s.statVal}>{total}</MetricText>
+                                <MetricText style={s.statLbl}>SESSIONS</MetricText>
                             </View>
                             <View style={[s.statBox, s.statBoxMid]}>
                                 <Ionicons name="flame" size={16} color="#FF9500" />
-                                <Text style={[s.statVal, { color: "#FF9500" }]}>{streak}d</Text>
-                                <Text style={s.statLbl}>STREAK</Text>
+                                <MetricText style={[s.statVal, { color: "#FF9500" }]}>{streak}d</MetricText>
+                                <MetricText style={s.statLbl}>STREAK</MetricText>
                             </View>
                             <View style={s.statBox}>
                                 <Ionicons name="flash" size={16} color={activeRankColor} />
-                                <Text style={[s.statVal, { color: activeRankColor }]}>{sessionsToNext || "MAX"}</Text>
-                                <Text style={s.statLbl}>{nextRank ? "TO NEXT" : "REACHED"}</Text>
+                                <MetricText style={[s.statVal, { color: activeRankColor }]}>{sessionsToNext || "MAX"}</MetricText>
+                                <MetricText style={s.statLbl}>{nextRank ? "TO NEXT" : "REACHED"}</MetricText>
                             </View>
                         </View>
 
@@ -301,7 +302,7 @@ export default function RankScreen({ navigation }) {
                                 </View>
                             </View>
 
-                            <Text style={s.heroTitle}>{strengthProfile?.overallTier?.label || "NOVICE"}</Text>
+                            <Text adjustsFontSizeToFit numberOfLines={1} style={s.heroTitle}>{strengthProfile?.overallTier?.label || "NOVICE"}</Text>
                             <Text style={s.heroName}>{displayName} · POUND-FOR-POUND</Text>
                             <Text style={s.heroDesc}>
                                 Strength benchmarked against bodyweight multipliers across core compound movements.
@@ -436,7 +437,7 @@ const s = StyleSheet.create({
         alignItems: 'center', justifyContent: 'center',
         borderWidth: 1, borderColor: COLORS.border,
     },
-    headerTitle: { fontSize: 18, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: 0.5 },
+    headerTitle: { flexShrink: 1, fontSize: 18, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: 0.5 },
 
     // Hero Card
     heroCard: {
@@ -458,7 +459,7 @@ const s = StyleSheet.create({
         borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center',
         backgroundColor: COLORS.bg,
     },
-    heroTitle: { fontSize: 28, fontFamily: FAMILY.header, color: COLORS.text, letterSpacing: 0.5, marginBottom: 2 },
+    heroTitle: { flexShrink: 1, fontSize: 28, fontFamily: FAMILY.header, color: COLORS.text, letterSpacing: 0.5, marginBottom: 2 },
     heroName: { fontSize: 11, fontFamily: FAMILY.medium, color: COLORS.textSub, marginBottom: 10 },
     heroDesc: { fontSize: 12, fontFamily: FAMILY.regular, color: COLORS.textSub, textAlign: 'center', lineHeight: 18, marginBottom: 18, paddingHorizontal: 10 },
 
@@ -469,8 +470,8 @@ const s = StyleSheet.create({
     },
     progressBarFill: { height: '100%', borderRadius: RADIUS.xs },
     progressLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
-    progressText: { fontSize: 10, fontFamily: FAMILY.mono, color: COLORS.textSub },
-    progressPercentText: { fontSize: 10, fontFamily: FAMILY.monoBold, color: "#FFFFFF" },
+    progressText: { flexShrink: 1, fontSize: 10, fontFamily: FAMILY.mono, color: COLORS.textSub },
+    progressPercentText: { flexShrink: 1, fontSize: 10, fontFamily: FAMILY.monoBold, color: "#FFFFFF" },
 
     // Stats
     statsRow: {
@@ -479,7 +480,7 @@ const s = StyleSheet.create({
         borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.bgCard,
     },
     statBox: {
-        flex: 1, alignItems: 'center', paddingVertical: 14, gap: 4,
+        flex: 1, paddingHorizontal: 6, alignItems: 'center', paddingVertical: 14, gap: 4,
     },
     statBoxMid: {
         borderLeftWidth: 1, borderRightWidth: 1, borderColor: COLORS.border,
@@ -563,6 +564,7 @@ const s = StyleSheet.create({
         borderColor: "rgba(227, 30, 36, 0.4)",
     },
     tabBtnText: {
+        flexShrink: 1,
         fontSize: 10,
         fontFamily: FAMILY.monoBold,
         color: COLORS.textMuted,

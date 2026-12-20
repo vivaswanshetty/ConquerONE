@@ -152,8 +152,8 @@ export default function ReadinessModal({ visible, onClose, onSaved }) {
                     {/* Overall Score Badge Banner */}
                     <View style={styles.scoreBanner}>
                         <View style={{ flex: 1 }}>
-                            <Text style={styles.scoreLabel}>SELF-REPORTED READINESS SCORE</Text>
-                            <Text style={[styles.scoreValue, { color: getScoreColor(overallScore) }]}>
+                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.scoreLabel}>SELF-REPORTED READINESS SCORE</Text>
+                            <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.scoreValue, { color: getScoreColor(overallScore) }]}>
                                 {overallScore}%
                             </Text>
                             <Text style={styles.scoreSub}>

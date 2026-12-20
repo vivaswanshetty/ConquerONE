@@ -771,10 +771,10 @@ export default function AICoachScreen({ navigation }) {
                     <Ionicons name="chevron-back" size={20} color={COLORS.text} />
                 </TouchableOpacity>
                 <View style={styles.headerCenter}>
-                    <Text style={styles.headerTitle}>AI COACH</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.headerTitle}>AI COACH</Text>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 }}>
                         <View style={styles.statusDot} />
-                        <Text style={styles.headerSub}>ON DEVICE</Text>
+                        <Text adjustsFontSizeToFit numberOfLines={1} style={styles.headerSub}>ON DEVICE</Text>
                     </View>
                 </View>
                 <View style={styles.headerActions}>
@@ -945,8 +945,8 @@ const styles = StyleSheet.create({
         gap: 12,
     },
     headerCenter: { flex: 1 },
-    headerSub: { fontSize: 8.5, fontFamily: FAMILY.bold, color: COLORS.textMuted, letterSpacing: 1.5 },
-    headerTitle: { fontSize: 18, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: 0.5 },
+    headerSub: { flexShrink: 1, fontSize: 8.5, fontFamily: FAMILY.bold, color: COLORS.textMuted, letterSpacing: 1.5 },
+    headerTitle: { flexShrink: 1, fontSize: 18, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: 0.5 },
     headerActions: { flexDirection: 'row', gap: 8 },
     headerBtn: {
         width: 38,

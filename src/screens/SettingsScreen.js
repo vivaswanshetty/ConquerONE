@@ -185,7 +185,7 @@ export default function SettingsScreen({ navigation, route }) {
                         <Ionicons name="chevron-back" size={22} color={COLORS.text} />
                     </TouchableOpacity>
                 </View>
-                <Text style={styles.headerTitle}>SETTINGS</Text>
+                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.headerTitle}>SETTINGS</Text>
                 <View style={{ width: 60, alignItems: "flex-end" }}>
                     {saved && (
                         <View style={[styles.savedBadge, { backgroundColor: "rgba(237,234,227,0.06)" }]}>
@@ -266,7 +266,7 @@ export default function SettingsScreen({ navigation, route }) {
                                         onPress={() => update("weightUnit", u.val)}
                                         activeOpacity={0.75}
                                     >
-                                        <Text style={[styles.chipText, settings.weightUnit === u.val && styles.chipTextActive]}>
+                                        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.chipText, settings.weightUnit === u.val && styles.chipTextActive]}>
                                             {u.label}
                                         </Text>
                                     </TouchableOpacity>
@@ -316,7 +316,7 @@ export default function SettingsScreen({ navigation, route }) {
                                         </Text>
                                     </View>
                                     <View style={styles.voicePickerAction}>
-                                        <Text style={styles.voicePickerActionText}>CONFIGURE</Text>
+                                        <Text adjustsFontSizeToFit numberOfLines={1} style={styles.voicePickerActionText}>CONFIGURE</Text>
                                         <Ionicons name="chevron-forward" size={14} color={COLORS.textSub} />
                                     </View>
                                 </TouchableOpacity>
@@ -342,7 +342,7 @@ export default function SettingsScreen({ navigation, route }) {
                                         onPress={() => update("extraRestSec", opt.val)}
                                         activeOpacity={0.75}
                                     >
-                                        <Text style={[styles.chipText, settings.extraRestSec === opt.val && styles.chipTextActive]}>
+                                        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.chipText, settings.extraRestSec === opt.val && styles.chipTextActive]}>
                                             {opt.label}
                                         </Text>
                                     </TouchableOpacity>
@@ -422,7 +422,7 @@ export default function SettingsScreen({ navigation, route }) {
                                                     flash();
                                                 }}
                                             >
-                                                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                                                <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.chipText, active && styles.chipTextActive]}>
                                                     {slot.label}
                                                 </Text>
                                             </TouchableOpacity>
@@ -434,7 +434,7 @@ export default function SettingsScreen({ navigation, route }) {
                                         onPress={() => setShowPicker(true)}
                                     >
                                         <Ionicons name="time-outline" size={14} color={COLORS.textSub} style={{ marginRight: 6 }} />
-                                        <Text style={styles.chipText}>
+                                        <Text adjustsFontSizeToFit numberOfLines={1} style={styles.chipText}>
                                             {(() => {
                                                 const h = reminder.hour % 12 || 12;
                                                 const m = String(reminder.minute).padStart(2, "0");
@@ -924,7 +924,7 @@ const styles = StyleSheet.create({
     chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.border, backgroundColor: COLORS.bg, flexDirection: "row", alignItems: "center" },
     chipActive: { backgroundColor: "rgba(227, 30, 36, 0.12)", borderColor: "rgba(227, 30, 36, 0.4)" },
     chipCustom: { borderStyle: "dashed", borderColor: COLORS.border },
-    chipText: { fontSize: 11, fontFamily: FAMILY.mono, color: COLORS.textSub },
+    chipText: { flexShrink: 1, fontSize: 11, fontFamily: FAMILY.mono, color: COLORS.textSub },
     chipTextActive: { color: COLORS.text, fontFamily: FAMILY.monoBold },
 
     infoRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 18, paddingVertical: 16 },
@@ -1033,6 +1033,7 @@ const styles = StyleSheet.create({
         borderColor: "rgba(255, 255, 255, 0.1)",
     },
     voicePickerActionText: {
+        flexShrink: 1,
         fontSize: 9.5,
         fontFamily: FAMILY.monoBold,
         color: COLORS.textSub,

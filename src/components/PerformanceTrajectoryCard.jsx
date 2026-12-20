@@ -176,26 +176,26 @@ export default function PerformanceTrajectoryCard({ trajectoryData }) {
             {/* Velocity & Baseline Stats */}
             <View style={styles.statsRow}>
                 <View style={styles.statCol}>
-                    <Text style={styles.statLabel}>VELOCITY</Text>
-                    <Text style={[styles.statValue, { color: slopePerWeek >= 0 ? "#30D158" : COLORS.primary }]}>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.statLabel}>VELOCITY</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.statValue, { color: slopePerWeek >= 0 ? "#30D158" : COLORS.primary }]}>
                         {slopePerWeek >= 0 ? "+" : ""}{slopePerWeek.toFixed(2)} <Text style={styles.statUnit}>{metricUnit}/wk</Text>
                     </Text>
                 </View>
                 <View style={styles.statCol}>
-                    <Text style={styles.statLabel}>CURRENT BEST</Text>
-                    <Text style={styles.statValue}>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.statLabel}>CURRENT BEST</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.statValue}>
                         {currentBaseline != null ? currentBaseline : "—"} <Text style={styles.statUnit}>{metricUnit}</Text>
                     </Text>
                 </View>
                 <View style={styles.statCol}>
-                    <Text style={styles.statLabel}>CONFIDENCE</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.statLabel}>CONFIDENCE</Text>
                     <View style={styles.confidencePill}>
                         <Ionicons
                             name={confidence === "HIGH" ? "checkmark-circle" : "shield-checkmark-outline"}
                             size={12}
                             color={confidence === "HIGH" ? "#30D158" : confidence === "MEDIUM" ? "#FF9F0A" : COLORS.textMuted}
                         />
-                        <Text style={[styles.confidenceText, { color: confidence === "HIGH" ? "#30D158" : confidence === "MEDIUM" ? "#FF9F0A" : COLORS.textMuted }]}>
+                        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.confidenceText, { color: confidence === "HIGH" ? "#30D158" : confidence === "MEDIUM" ? "#FF9F0A" : COLORS.textMuted }]}>
                             {confidence}
                         </Text>
                     </View>
@@ -266,6 +266,7 @@ const styles = StyleSheet.create({
         borderColor: "rgba(255, 255, 255, 0.09)",
     },
     statCol: {
+        minWidth: 0, paddingHorizontal: 2,
         flex: 1,
     },
     statLabel: {
@@ -308,6 +309,7 @@ const styles = StyleSheet.create({
         borderTopColor: "rgba(255, 255, 255, 0.04)",
     },
     chartAxisLabels: {
+        flexWrap: "wrap", gap: 6,
         flexDirection: "row",
         justifyContent: "space-between",
         marginTop: 4,

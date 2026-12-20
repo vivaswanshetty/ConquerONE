@@ -1,3 +1,5 @@
+import MetricText from "../components/MetricText";
+import ResponsiveGrid from "../components/ResponsiveGrid";
 import RecoveryMap from "../components/RecoveryMap";
 import Disclosure from "../components/Disclosure";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
@@ -669,7 +671,7 @@ export default function ProgressScreen({ navigation, route }) {
                     >
                         <Ionicons name="chevron-back" size={20} color={COLORS.text} />
                     </TouchableOpacity>
-                    <Text style={styles.headerTitle}>PROGRESS</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.headerTitle}>PROGRESS</Text>
                     {tab === 2 ? (
                         <Animated.View style={[styles.savedBadge, { opacity: flashAnim }]}>
                             <Text style={styles.savedText}>SAVED</Text>
@@ -783,22 +785,20 @@ export default function ProgressScreen({ navigation, route }) {
                             </View>
 
                             {/* Metrics Grid */}
-                            <View style={styles.summaryMetricsGrid}>
+                            <ResponsiveGrid minimum={78} style={{ paddingVertical: 4 }}>
                                 <View style={styles.summaryMetricItem}>
-                                    <Text style={styles.summaryMetricVal}>{weeklySummary.totalWorkingSets}</Text>
-                                    <Text style={styles.summaryMetricLabel}>WORKING SETS</Text>
+                                    <MetricText style={styles.summaryMetricVal}>{weeklySummary.totalWorkingSets}</MetricText>
+                                    <MetricText style={styles.summaryMetricLabel}>WORKING SETS</MetricText>
                                 </View>
-                                <View style={styles.summaryMetricDivider} />
                                 <View style={styles.summaryMetricItem}>
-                                    <Text style={styles.summaryMetricVal}>{weeklySummary.totalVolumeLoadKg.toLocaleString()}</Text>
-                                    <Text style={styles.summaryMetricLabel}>VOLUME (KG)*</Text>
+                                    <MetricText style={styles.summaryMetricVal}>{weeklySummary.totalVolumeLoadKg.toLocaleString()}</MetricText>
+                                    <MetricText style={styles.summaryMetricLabel}>VOLUME (KG)*</MetricText>
                                 </View>
-                                <View style={styles.summaryMetricDivider} />
                                 <View style={styles.summaryMetricItem}>
-                                    <Text style={styles.summaryMetricVal}>{formatSecsToHM(weeklySummary.totalDurationSec)}</Text>
-                                    <Text style={styles.summaryMetricLabel}>ACTIVE DURATION</Text>
+                                    <MetricText style={styles.summaryMetricVal}>{formatSecsToHM(weeklySummary.totalDurationSec)}</MetricText>
+                                    <MetricText style={styles.summaryMetricLabel}>DURATION</MetricText>
                                 </View>
-                            </View>
+                            </ResponsiveGrid>
                             <Text style={styles.volumeDisclaimer}>*Volume tonnage applies strictly to Free-Weight & Machine movements.</Text>
                         </View>
 
@@ -943,7 +943,7 @@ export default function ProgressScreen({ navigation, route }) {
                                             style={StyleSheet.absoluteFill}
                                             pointerEvents="none"
                                         />
-                                        <View style={styles.distGrid}>
+                                        <ResponsiveGrid minimum={81}>
                                             {(weeklyDistribution.muscleGroups || weeklyDistribution.distribution || []).map((mg) => {
                                                 const muscleName = (mg.muscle || mg.muscleGroup || "").toUpperCase();
                                                 const actual = mg.actualFreq ?? mg.actualFrequency ?? 0;
@@ -954,7 +954,7 @@ export default function ProgressScreen({ navigation, route }) {
 
                                                 return (
                                                     <View key={muscleName} style={styles.distCell}>
-                                                        <Text style={styles.distMuscleText} numberOfLines={1}>{muscleName}</Text>
+                                                        <Text adjustsFontSizeToFit style={styles.distMuscleText} numberOfLines={1}>{muscleName}</Text>
                                                         <View style={styles.distBarRow}>
                                                             <Text style={[styles.distFreqVal, { color: isMet ? "#30D158" : isUnstimulated ? "#FF453A" : "#FF9F0A" }]}>
                                                                 {actual}
@@ -975,7 +975,7 @@ export default function ProgressScreen({ navigation, route }) {
                                                     </View>
                                                 );
                                             })}
-                                        </View>
+                                        </ResponsiveGrid>
 
                                         {(weeklyDistribution.consecutiveTrainingDays >= 5 || weeklyDistribution.maxConsecutiveTrainingDays >= 5) && (
                                             <View style={styles.consecutiveWarningBox}>
@@ -1042,39 +1042,39 @@ export default function ProgressScreen({ navigation, route }) {
                                 </View>
 
                                 {/* Discrete 3-Tile Telemetry Row */}
-                                <View style={styles.loadTilesRow}>
+                                <ResponsiveGrid minimum={88} style={{ marginVertical: 12 }}>
                                     <View style={styles.loadTile}>
-                                        <Text style={styles.loadTileLabel} numberOfLines={1}>CURRENT (7D)</Text>
+                                        <MetricText style={styles.loadTileLabel}>CURRENT (7D)</MetricText>
                                         <View style={styles.loadTileValBox}>
                                             <Text style={styles.loadTileVal} numberOfLines={1} adjustsFontSizeToFit>
                                                 {trainingLoad.currentWeekTonnageKg > 0 ? trainingLoad.currentWeekTonnageKg.toLocaleString() : "—"}{" "}
                                                 <Text style={styles.loadTileUnit}>kg</Text>
                                             </Text>
                                         </View>
-                                        <Text style={styles.loadTileSub} numberOfLines={1}>Acute tonnage</Text>
+                                        <MetricText style={styles.loadTileSub}>Acute tonnage</MetricText>
                                     </View>
 
                                     <View style={styles.loadTile}>
-                                        <Text style={styles.loadTileLabel} numberOfLines={1}>4-WK BASELINE</Text>
+                                        <MetricText style={styles.loadTileLabel}>4-WK BASELINE</MetricText>
                                         <View style={styles.loadTileValBox}>
                                             <Text style={styles.loadTileVal} numberOfLines={1} adjustsFontSizeToFit>
                                                 {trainingLoad.chronicBaselineTonnageKg > 0 ? trainingLoad.chronicBaselineTonnageKg.toLocaleString() : "—"}{" "}
                                                 <Text style={styles.loadTileUnit}>kg</Text>
                                             </Text>
                                         </View>
-                                        <Text style={styles.loadTileSub} numberOfLines={1}>Chronic tonnage</Text>
+                                        <MetricText style={styles.loadTileSub}>Chronic tonnage</MetricText>
                                     </View>
 
                                     <View style={styles.loadTile}>
-                                        <Text style={styles.loadTileLabel} numberOfLines={1}>STIMULUS DELTA</Text>
+                                        <MetricText style={styles.loadTileLabel}>STIMULUS DELTA</MetricText>
                                         <View style={styles.loadTileValBox}>
                                             <Text style={[styles.loadTileVal, { color: trainingLoad.trendColor }]} numberOfLines={1} adjustsFontSizeToFit>
                                                 {trainingLoad.workloadRatio > 1 ? `+${Math.round((trainingLoad.workloadRatio - 1) * 100)}%` : trainingLoad.workloadRatio < 1 ? `-${Math.round((1 - trainingLoad.workloadRatio) * 100)}%` : "0%"}
                                             </Text>
                                         </View>
-                                        <Text style={styles.loadTileSub} numberOfLines={1}>vs baseline</Text>
+                                        <MetricText style={styles.loadTileSub}>vs baseline</MetricText>
                                     </View>
-                                </View>
+                                </ResponsiveGrid>
 
                                 <View style={styles.loadSummaryBox}>
                                     <Ionicons name="information-circle-outline" size={14} color={COLORS.textMuted} />
@@ -1229,22 +1229,22 @@ export default function ProgressScreen({ navigation, route }) {
                                                         {(longTermProfile.volumeResponseTier || "OPTIMAL").replace(/\s*RESPONSE/i, "").trim()}
                                                     </Text>
                                                 </View>
-                                                <Text style={styles.loadGridLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                                                <MetricText style={styles.loadGridLabel} minimumFontScale={0.75}>
                                                     VOLUME RESPONSE
-                                                </Text>
-                                                <Text style={styles.profileSubMini} numberOfLines={1}>{longTermProfile.meanWeeklySets ?? 0} sets/wk</Text>
+                                                </MetricText>
+                                                <MetricText style={styles.profileSubMini}>{longTermProfile.meanWeeklySets ?? 0} sets/wk</MetricText>
                                             </View>
                                             <View style={styles.profileMetricDivider} />
                                             <View style={styles.loadGridCol}>
                                                 <View style={styles.metricValBox}>
-                                                    <Text style={[styles.loadGridVal, { color: "#30D158" }]} numberOfLines={1}>
+                                                    <Text adjustsFontSizeToFit style={[styles.loadGridVal, { color: "#30D158" }]} numberOfLines={1}>
                                                         {longTermProfile.progressionRatePercent ?? 0}%
                                                     </Text>
                                                 </View>
-                                                <Text style={styles.loadGridLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                                                <MetricText style={styles.loadGridLabel} minimumFontScale={0.75}>
                                                     PROGRESSION RATE
-                                                </Text>
-                                                <Text style={styles.profileSubMini} numberOfLines={1}>Across load types</Text>
+                                                </MetricText>
+                                                <MetricText style={styles.profileSubMini}>Across load types</MetricText>
                                             </View>
                                             <View style={styles.profileMetricDivider} />
                                             <View style={styles.loadGridCol}>
@@ -1253,10 +1253,10 @@ export default function ProgressScreen({ navigation, route }) {
                                                         {longTermProfile.consistencyTier || "HIGH"}
                                                     </Text>
                                                 </View>
-                                                <Text style={styles.loadGridLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                                                <MetricText style={styles.loadGridLabel} minimumFontScale={0.75}>
                                                     CONSISTENCY
-                                                </Text>
-                                                <Text style={styles.profileSubMini} numberOfLines={1}>{longTermProfile.meanWeeklyWorkouts ?? 0} workouts/wk</Text>
+                                                </MetricText>
+                                                <MetricText style={styles.profileSubMini}>{longTermProfile.meanWeeklyWorkouts ?? 0} workouts/wk</MetricText>
                                             </View>
                                         </View>
 
@@ -1514,25 +1514,25 @@ export default function ProgressScreen({ navigation, route }) {
                             <View style={styles.card}>
                                 <View style={styles.loadGrid}>
                                     <View style={styles.loadGridCol}>
-                                        <Text style={[styles.loadGridVal, { color: predictiveSummary.bodyweightCorrelation.bodyweightVelocityKgPerWeek >= 0 ? "#FF9500" : "#38BDF8" }]}>
+                                        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.loadGridVal, { color: predictiveSummary.bodyweightCorrelation.bodyweightVelocityKgPerWeek >= 0 ? "#FF9500" : "#38BDF8" }]}>
                                             {predictiveSummary.bodyweightCorrelation.bodyweightVelocityKgPerWeek >= 0 ? "+" : ""}
                                             {predictiveSummary.bodyweightCorrelation.bodyweightVelocityKgPerWeek} <Text style={styles.loadGridUnit}>kg/wk</Text>
                                         </Text>
-                                        <Text style={styles.loadGridLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                                        <MetricText style={styles.loadGridLabel} minimumFontScale={0.75}>
                                             BW VELOCITY
-                                        </Text>
-                                        <Text style={styles.profileSubMini}>7-day rolling</Text>
+                                        </MetricText>
+                                        <MetricText style={styles.profileSubMini}>7-day rolling</MetricText>
                                     </View>
                                     <View style={styles.summaryMetricDivider} />
                                     <View style={styles.loadGridCol}>
-                                        <Text style={[styles.loadGridVal, { color: predictiveSummary.bodyweightCorrelation.strengthVelocityAvg >= 0 ? "#30D158" : COLORS.primary }]}>
+                                        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.loadGridVal, { color: predictiveSummary.bodyweightCorrelation.strengthVelocityAvg >= 0 ? "#30D158" : COLORS.primary }]}>
                                             {predictiveSummary.bodyweightCorrelation.strengthVelocityAvg >= 0 ? "+" : ""}
                                             {predictiveSummary.bodyweightCorrelation.strengthVelocityAvg} <Text style={styles.loadGridUnit}>kg/wk</Text>
                                         </Text>
-                                        <Text style={styles.loadGridLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                                        <MetricText style={styles.loadGridLabel} minimumFontScale={0.75}>
                                             COMPOUND VELOCITY
-                                        </Text>
-                                        <Text style={styles.profileSubMini}>Key barbell lifts</Text>
+                                        </MetricText>
+                                        <MetricText style={styles.profileSubMini}>Key barbell lifts</MetricText>
                                     </View>
                                 </View>
                                 <Text style={[styles.loadSummaryText, { marginTop: 10 }]}>
@@ -1565,7 +1565,7 @@ export default function ProgressScreen({ navigation, route }) {
                             <View style={styles.bwRollingHeader}>
                                 <View>
                                     <Text style={styles.bwRollingTitle}>7-DAY ROLLING AVERAGE</Text>
-                                    <Text style={styles.bwRollingValue}>
+                                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.bwRollingValue}>
                                         {rollingBW.rolling7DayAvg ? `${rollingBW.rolling7DayAvg} kg` : "—"}
                                     </Text>
                                 </View>
@@ -1607,7 +1607,7 @@ export default function ProgressScreen({ navigation, route }) {
                                 disabled={saving}
                                 activeOpacity={0.8}
                             >
-                                <Text style={styles.saveBtnText}>{saving ? "SAVING..." : "SAVE TODAY'S STATS"}</Text>
+                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.saveBtnText}>{saving ? "SAVING..." : "SAVE TODAY'S STATS"}</Text>
                             </TouchableOpacity>
                         </View>
 
@@ -1631,7 +1631,7 @@ export default function ProgressScreen({ navigation, route }) {
                                 </View>
                             </View>
 
-                            <View style={styles.physiqueGrid}>
+                            <ResponsiveGrid columns={2} minimum={134} style={{ marginHorizontal: 16 }}>
                                 {STAT_FIELDS.map((f) => {
                                     const deltaObj = physiqueDeltas[f.key] || {};
                                     const current = deltaObj.current;
@@ -1641,7 +1641,7 @@ export default function ProgressScreen({ navigation, route }) {
                                     return (
                                         <View key={f.key} style={styles.physiqueCard}>
                                             <Text style={styles.physiqueLabel}>{f.label.toUpperCase()}</Text>
-                                            <Text style={styles.physiqueVal}>
+                                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.physiqueVal}>
                                                 {current != null ? `${current} ${f.unit}` : "—"}
                                             </Text>
                                             <View style={styles.physiqueDeltaRow}>
@@ -1656,7 +1656,7 @@ export default function ProgressScreen({ navigation, route }) {
                                         </View>
                                     );
                                 })}
-                            </View>
+                            </ResponsiveGrid>
                         </Disclosure>
                         {bodyStats.length > 0 && (
                             <Disclosure title="Recent entries" icon="time-outline">
@@ -1717,7 +1717,7 @@ const styles = StyleSheet.create({
         width: 36, height: 36, borderRadius: RADIUS.pill, backgroundColor: COLORS.bgCard,
         alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: COLORS.border,
     },
-    headerTitle: { fontSize: 18, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: 0.5, includeFontPadding: false },
+    headerTitle: { flexShrink: 1, fontSize: 18, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: 0.5, includeFontPadding: false },
     savedBadge: { backgroundColor: "rgba(255, 255, 255, 0.06)", paddingHorizontal: 8, paddingVertical: 3, borderRadius: RADIUS.sm, borderWidth: 1, borderColor: COLORS.border },
     savedText: { fontSize: 9, fontFamily: FAMILY.monoBold, color: COLORS.text, includeFontPadding: false },
 
@@ -1752,7 +1752,7 @@ const styles = StyleSheet.create({
     insightMsg: { fontSize: 11.5, fontFamily: FAMILY.regular, color: COLORS.textSub, lineHeight: 16 },
 
     // 7-day BW rolling
-    bwRollingHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4 },
+    bwRollingHeader: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4 },
     bwRollingTitle: { fontSize: 10, fontFamily: FAMILY.monoBold, color: COLORS.textMuted, letterSpacing: 0.8 },
     bwRollingValue: { fontSize: 22, fontFamily: FAMILY.monoBold, color: COLORS.text, marginTop: 2 },
     bwDeltaPill: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: RADIUS.pill },
@@ -1760,11 +1760,9 @@ const styles = StyleSheet.create({
     bwRollingSub: { fontSize: 10.5, fontFamily: FAMILY.regular, color: COLORS.textMuted, marginTop: 6, lineHeight: 14 },
 
     // Physique Grid
-    physiqueGrid: {
-        marginHorizontal: 16, flexDirection: "row", flexWrap: "wrap", gap: 8,
-    },
+
     physiqueCard: {
-        width: (width - 40) / 2, backgroundColor: COLORS.bgCard,
+        backgroundColor: COLORS.bgCard,
         borderRadius: 14, borderWidth: 1, borderColor: "rgba(255, 255, 255, 0.11)",
         padding: 12,
     },
@@ -1821,7 +1819,7 @@ const styles = StyleSheet.create({
     },
     summaryProgressFill: { height: "100%", backgroundColor: COLORS.primary, borderRadius: 3 },
 
-    summaryMetricsGrid: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 },
+
     summaryMetricItem: { flex: 1, alignItems: "center" },
     summaryMetricDivider: { width: 1, height: 28, backgroundColor: COLORS.border },
     summaryMetricVal: { fontSize: 16, fontFamily: FAMILY.monoBold, color: COLORS.text },
@@ -1876,7 +1874,7 @@ const styles = StyleSheet.create({
         backgroundColor: COLORS.primary, borderRadius: RADIUS.md,
         paddingVertical: 14, alignItems: "center", marginTop: 20,
     },
-    saveBtnText: { fontSize: 13, fontFamily: FAMILY.bold, color: "#FFFFFF", letterSpacing: 0.5 },
+    saveBtnText: { flexShrink: 1, fontSize: 13, fontFamily: FAMILY.bold, color: "#FFFFFF", letterSpacing: 0.5 },
 
     tableRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 18, paddingVertical: 12 },
     tableHeaderRow: { backgroundColor: COLORS.bg, borderBottomWidth: 1, borderBottomColor: COLORS.border },
@@ -2000,11 +1998,7 @@ const styles = StyleSheet.create({
         includeFontPadding: false,
     },
 
-    loadTilesRow: {
-        flexDirection: "row",
-        gap: 8,
-        marginVertical: 12,
-    },
+
     loadTile: {
         flex: 1,
         backgroundColor: "#0A0A0D",
@@ -2026,7 +2020,8 @@ const styles = StyleSheet.create({
         includeFontPadding: false,
     },
     loadTileValBox: {
-        height: 22,
+        alignSelf: "stretch",
+        minHeight: 22,
         justifyContent: "center",
         alignItems: "center",
     },
@@ -2134,14 +2129,8 @@ const styles = StyleSheet.create({
     profileEmptySub: { fontSize: 10.5, fontFamily: FAMILY.regular, color: COLORS.textMuted, textAlign: "center", lineHeight: 14 },
 
     // Phase 4 Training Distribution Matrix
-    distGrid: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        justifyContent: "space-between",
-        rowGap: 8,
-    },
+
     distCell: {
-        width: "31.5%",
         backgroundColor: "#0A0A0D",
         borderRadius: 10,
         borderWidth: 1,
@@ -2200,7 +2189,7 @@ const styles = StyleSheet.create({
 
     // Phase 4 Long-Term Profile Styles
     metricValBox: {
-        height: 26,
+        width: "100%", minHeight: 26,
         justifyContent: "center",
         alignItems: "center",
     },

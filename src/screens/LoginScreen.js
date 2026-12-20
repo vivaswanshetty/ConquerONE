@@ -111,7 +111,7 @@ export default function LoginScreen({ navigation }) {
                 >
                     {/* Header */}
                     <View style={styles.header}>
-                        <Text style={styles.title}>SIGN IN</Text>
+                        <Text adjustsFontSizeToFit numberOfLines={1} style={styles.title}>SIGN IN</Text>
                     </View>
 
                     {/* Form */}
@@ -180,7 +180,7 @@ export default function LoginScreen({ navigation }) {
                             >
                                 {loading
                                     ? <ActivityIndicator color="#fff" size="small" />
-                                    : <Text style={styles.ctaText}>SIGN IN</Text>
+                                    : <Text adjustsFontSizeToFit numberOfLines={1} style={styles.ctaText}>SIGN IN</Text>
                                 }
                             </LinearGradient>
                         </TouchableOpacity>
@@ -196,7 +196,7 @@ export default function LoginScreen({ navigation }) {
                         <View style={styles.socialRow}>
                             <TouchableOpacity style={styles.socialBtn} onPress={handleGoogleLogin} activeOpacity={0.7}>
                                 <Ionicons name="logo-google" size={18} color="#fff" />
-                                <Text style={styles.socialBtnText}>GOOGLE</Text>
+                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.socialBtnText}>GOOGLE</Text>
                             </TouchableOpacity>
 
                         </View>
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
     scroll: { paddingHorizontal: SPACING.base, flexGrow: 1, justifyContent: "center" },
 
     header: { marginBottom: 48 },
-    title: { fontSize: 52, fontFamily: FAMILY.accent2, color: COLORS.text, letterSpacing: -2, lineHeight: 52, marginBottom: 10 },
+    title: { flexShrink: 1, fontSize: 52, fontFamily: FAMILY.accent2, color: COLORS.text, letterSpacing: -2, lineHeight: 52, marginBottom: 10 },
 
     form: { gap: 20, marginBottom: 40 },
 
@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
 
     ctaBtn: { borderRadius: RADIUS.lg, overflow: "hidden", marginTop: 8 },
     ctaGradient: { paddingVertical: 18, alignItems: "center" },
-    ctaText: { fontSize: 13, fontFamily: FAMILY.bold, color: "#fff", letterSpacing: 2 },
+    ctaText: { flexShrink: 1, fontSize: 13, fontFamily: FAMILY.bold, color: "#fff", letterSpacing: 2 },
 
     footer: { flexDirection: "row", justifyContent: "center", alignItems: "center" },
     footerText: { fontSize: 13, fontFamily: FAMILY.regular, color: COLORS.textMuted },
@@ -264,6 +264,6 @@ const styles = StyleSheet.create({
         gap: 8, backgroundColor: "rgba(255,255,255,0.03)", borderRadius: RADIUS.md,
         paddingVertical: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)"
     },
-    socialBtnText: { fontSize: 10, fontFamily: FAMILY.medium, color: COLORS.text, letterSpacing: 1 },
+    socialBtnText: { flexShrink: 1, fontSize: 10, fontFamily: FAMILY.medium, color: COLORS.text, letterSpacing: 1 },
 
 });

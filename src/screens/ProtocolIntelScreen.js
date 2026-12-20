@@ -66,7 +66,7 @@ export default function ProtocolIntelScreen({ navigation }) {
                     <Ionicons name="chevron-back" size={22} color={COLORS.text} />
                 </TouchableOpacity>
                 <View style={styles.headerTitleWrap}>
-                    <Text style={styles.headerTitle}>PROGRAM GUIDE</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.headerTitle}>PROGRAM GUIDE</Text>
                 </View>
                 <View style={{ width: 48 }} />
             </View>
@@ -83,7 +83,7 @@ export default function ProtocolIntelScreen({ navigation }) {
                                 onPress={() => switchTab(idx)}
                                 activeOpacity={0.7}
                             >
-                                <Text style={[styles.tabText, active && styles.tabTextActive]}>{tab}</Text>
+                                <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.tabText, active && styles.tabTextActive]}>{tab}</Text>
                                 {active && <View style={styles.activeTabIndicator} />}
                             </TouchableOpacity>
                         );
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
         alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: COLORS.border,
     },
     headerTitleWrap: { alignItems: "center" },
-    headerTitle: { fontSize: 18, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: 0.5, marginTop: 2 },
+    headerTitle: { flexShrink: 1, fontSize: 18, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: 0.5, marginTop: 2 },
     
     // Tab bar
     tabContainer: {
@@ -315,7 +315,7 @@ const styles = StyleSheet.create({
         backgroundColor: "rgba(227, 30, 36, 0.12)",
         borderColor: "rgba(227, 30, 36, 0.4)"
     },
-    tabText: { fontSize: 10, fontFamily: FAMILY.medium, color: COLORS.textSub, letterSpacing: 1.2 },
+    tabText: { flexShrink: 1, fontSize: 10, fontFamily: FAMILY.medium, color: COLORS.textSub, letterSpacing: 1.2 },
     tabTextActive: { color: COLORS.text, fontFamily: FAMILY.bold },
     activeTabIndicator: {
         position: "absolute", bottom: -8, width: 4, height: 4,

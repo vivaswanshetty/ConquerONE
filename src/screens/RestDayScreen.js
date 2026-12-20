@@ -113,7 +113,7 @@ export default function RestDayScreen({ navigation }) {
                 </TouchableOpacity>
                 <View style={styles.headerBadge}>
                     <View style={styles.headerBadgeDot} />
-                    <Text style={styles.headerBadgeText}>RECOVERY DAY</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.headerBadgeText}>RECOVERY DAY</Text>
                 </View>
                 <View style={{ width: 36 }} />
             </View>
@@ -147,7 +147,7 @@ export default function RestDayScreen({ navigation }) {
                             color={activeTab === 0 ? COLORS.primary : COLORS.textMuted}
                             style={{ marginRight: 6 }}
                         />
-                        <Text style={[styles.zentabText, activeTab === 0 ? { color: COLORS.text } : { color: COLORS.textMuted }]}>
+                        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.zentabText, activeTab === 0 ? { color: COLORS.text } : { color: COLORS.textMuted }]}>
                             RECOVERY
                         </Text>
                     </TouchableOpacity>
@@ -171,7 +171,7 @@ export default function RestDayScreen({ navigation }) {
                             color={activeTab === 1 ? COLORS.primary : COLORS.textMuted}
                             style={{ marginRight: 6 }}
                         />
-                        <Text style={[styles.zentabText, activeTab === 1 ? { color: COLORS.text } : { color: COLORS.textMuted }]}>
+                        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.zentabText, activeTab === 1 ? { color: COLORS.text } : { color: COLORS.textMuted }]}>
                             MINDFULNESS
                         </Text>
                     </TouchableOpacity>
@@ -224,7 +224,7 @@ export default function RestDayScreen({ navigation }) {
                     }}
                     activeOpacity={0.85}
                 >
-                    <Text style={styles.doneBtnText}>DONE</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.doneBtnText}>DONE</Text>
                 </TouchableOpacity>
             </View>
         </View>
@@ -263,6 +263,7 @@ const styles = StyleSheet.create({
         backgroundColor: COLORS.accent,
     },
     headerBadgeText: {
+        flexShrink: 1,
         fontSize: 9, fontFamily: FAMILY.monoBold, color: COLORS.textSub, letterSpacing: 1,
     },
 
@@ -281,6 +282,7 @@ const styles = StyleSheet.create({
         borderBottomColor: COLORS.primary,
     },
     zentabText: {
+        flexShrink: 1,
         fontSize: 11, fontFamily: FAMILY.bold, letterSpacing: 1.5,
     },
 
@@ -388,6 +390,7 @@ const styles = StyleSheet.create({
         justifyContent: "center",
     },
     doneBtnText: {
+        flexShrink: 1,
         fontSize: 13,
         fontFamily: FAMILY.bold,
         color: "#FFFFFF",

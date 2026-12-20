@@ -1,3 +1,5 @@
+import MetricText from "./MetricText";
+import ResponsiveGrid from "./ResponsiveGrid";
 import React from "react";
 import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -48,25 +50,23 @@ export default function DeloadProposalModal({
 
                     {/* Protocol Specifications Matrix */}
                     <View style={styles.matrixCard}>
-                        <View style={styles.matrixRow}>
+                        <ResponsiveGrid minimum={96}>
                             <View style={styles.matrixCol}>
-                                <Text style={styles.matrixLabel}>VOLUME REDUCTION</Text>
-                                <Text style={[styles.matrixVal, { color: "#FF9F0A" }]}>-40%</Text>
-                                <Text style={styles.matrixSub}>Working sets per movement</Text>
+                                <MetricText style={styles.matrixLabel}>VOLUME</MetricText>
+                                <MetricText style={[styles.matrixVal, { color: "#FF9F0A" }]}>-40%</MetricText>
+                                <MetricText style={styles.matrixSub}>Fewer sets</MetricText>
                             </View>
-                            <View style={styles.matrixDivider} />
                             <View style={styles.matrixCol}>
-                                <Text style={styles.matrixLabel}>LOAD INTENSITY</Text>
-                                <Text style={[styles.matrixVal, { color: "#30D158" }]}>85–90%</Text>
-                                <Text style={styles.matrixSub}>Of regular working load</Text>
+                                <MetricText style={styles.matrixLabel}>LOAD</MetricText>
+                                <MetricText style={[styles.matrixVal, { color: "#30D158" }]}>85–90%</MetricText>
+                                <MetricText style={styles.matrixSub}>Usual weight</MetricText>
                             </View>
-                            <View style={styles.matrixDivider} />
                             <View style={styles.matrixCol}>
-                                <Text style={styles.matrixLabel}>DURATION</Text>
-                                <Text style={styles.matrixVal}>7 DAYS</Text>
-                                <Text style={styles.matrixSub}>Auto-restores to source</Text>
+                                <MetricText style={styles.matrixLabel}>DURATION</MetricText>
+                                <MetricText style={styles.matrixVal}>7 DAYS</MetricText>
+                                <MetricText style={styles.matrixSub}>Auto restore</MetricText>
                             </View>
-                        </View>
+                        </ResponsiveGrid>
                     </View>
 
                     {/* Day Previews */}
@@ -191,19 +191,10 @@ const styles = StyleSheet.create({
         padding: 12,
         marginBottom: SPACING.base,
     },
-    matrixRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-    },
+
     matrixCol: {
         flex: 1,
         alignItems: "center",
-    },
-    matrixDivider: {
-        width: 1,
-        height: 32,
-        backgroundColor: "rgba(255, 255, 255, 0.08)",
     },
     matrixLabel: {
         fontSize: 8,

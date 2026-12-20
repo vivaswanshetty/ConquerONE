@@ -1,3 +1,5 @@
+import MetricText from "./MetricText";
+import ResponsiveGrid from "./ResponsiveGrid";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
     View,
@@ -1513,30 +1515,30 @@ export default function ManualWorkoutModal({
                             </Text>
 
                             {/* Highlights Grid */}
-                            <View style={styles.successGrid}>
+                            <ResponsiveGrid minimum={114} columns={2} style={{ width: "100%", marginBottom: 14 }}>
                                 <View style={styles.successStatBox}>
-                                    <Text style={styles.successStatLabel}>STREAK</Text>
-                                    <Text style={[styles.successStatVal, { color: COLORS.primary }]}>
+                                    <MetricText style={styles.successStatLabel}>STREAK</MetricText>
+                                    <MetricText style={[styles.successStatVal, { color: COLORS.primary }]}>
                                         {savedResult.streak}D
-                                    </Text>
+                                    </MetricText>
                                 </View>
                                 <View style={styles.successStatBox}>
-                                    <Text style={styles.successStatLabel}>TOTAL SESSIONS</Text>
-                                    <Text style={styles.successStatVal}>{savedResult.totalWorkouts}</Text>
+                                    <MetricText style={styles.successStatLabel}>TOTAL SESSIONS</MetricText>
+                                    <MetricText style={styles.successStatVal}>{savedResult.totalWorkouts}</MetricText>
                                 </View>
                                 <View style={styles.successStatBox}>
-                                    <Text style={styles.successStatLabel}>XP GAINED</Text>
-                                    <Text style={[styles.successStatVal, { color: "#32D74B" }]}>
+                                    <MetricText style={styles.successStatLabel}>XP GAINED</MetricText>
+                                    <MetricText style={[styles.successStatVal, { color: "#32D74B" }]}>
                                         +{savedResult.xpEarned || 50}
-                                    </Text>
+                                    </MetricText>
                                 </View>
                                 <View style={styles.successStatBox}>
-                                    <Text style={styles.successStatLabel}>VOLUME</Text>
-                                    <Text style={styles.successStatVal}>
+                                    <MetricText style={styles.successStatLabel}>VOLUME</MetricText>
+                                    <MetricText style={styles.successStatVal}>
                                         {savedResult.totalVolume ? `${savedResult.totalVolume.toLocaleString()}kg` : "—"}
-                                    </Text>
+                                    </MetricText>
                                 </View>
-                            </View>
+                            </ResponsiveGrid>
 
                             {/* PRs Broken Badge */}
                             {(savedResult.newPRs || []).length > 0 && (
@@ -2645,16 +2647,9 @@ const styles = StyleSheet.create({
         marginTop: 2,
         marginBottom: 16,
     },
-    successGrid: {
-        width: "100%",
-        flexDirection: "row",
-        flexWrap: "wrap",
-        gap: 8,
-        marginBottom: 14,
-    },
+
     successStatBox: {
         flex: 1,
-        minWidth: "45%",
         backgroundColor: "rgba(255, 255, 255, 0.04)",
         borderRadius: 12,
         borderWidth: 1,

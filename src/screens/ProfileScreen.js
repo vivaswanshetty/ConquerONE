@@ -1,3 +1,5 @@
+import MetricText from "../components/MetricText";
+import ResponsiveGrid from "../components/ResponsiveGrid";
 import Disclosure from "../components/Disclosure";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
@@ -532,7 +534,7 @@ export default function ProfileScreen({ navigation }) {
                 </TouchableOpacity>
 
                 <View style={styles.headerTitleWrap}>
-                    <Text style={styles.headerTitle}>ATHLETE PROFILE</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.headerTitle}>ATHLETE PROFILE</Text>
                     <Text style={styles.headerSubtitle}>ACCOUNT & SETTINGS</Text>
                 </View>
 
@@ -653,7 +655,7 @@ export default function ProfileScreen({ navigation }) {
                 </View>
 
                 {/* ── 2. Performance Bento Grid ── */}
-                <View style={styles.statsBento}>
+                <ResponsiveGrid minimum={85} style={{ marginHorizontal: 20, marginBottom: 8 }}>
                     {/* Streak Card */}
                     <TouchableOpacity
                         style={[styles.bentoCard, styles.bentoCardActive]}
@@ -665,10 +667,10 @@ export default function ProfileScreen({ navigation }) {
                     >
                         <View style={styles.bentoTop}>
                             <Ionicons name="flame" size={14} color="#FF9500" />
-                            <Text style={styles.bentoLabel}>STREAK</Text>
+                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.bentoLabel}>STREAK</Text>
                         </View>
-                        <Text style={styles.bentoValue}>{streak}</Text>
-                        <Text style={styles.bentoSub}>consecutive days</Text>
+                        <MetricText style={styles.bentoValue}>{streak}</MetricText>
+                        <MetricText style={styles.bentoSub}>days</MetricText>
                     </TouchableOpacity>
 
                     {/* Sessions Card */}
@@ -682,10 +684,10 @@ export default function ProfileScreen({ navigation }) {
                     >
                         <View style={styles.bentoTop}>
                             <Ionicons name="barbell-outline" size={14} color="#30D158" />
-                            <Text style={styles.bentoLabel}>SESSIONS</Text>
+                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.bentoLabel}>SESSIONS</Text>
                         </View>
-                        <Text style={styles.bentoValue}>{total}</Text>
-                        <Text style={styles.bentoSub}>total completed</Text>
+                        <MetricText style={styles.bentoValue}>{total}</MetricText>
+                        <MetricText style={styles.bentoSub}>completed</MetricText>
                     </TouchableOpacity>
 
                     {/* Rank Card */}
@@ -699,14 +701,14 @@ export default function ProfileScreen({ navigation }) {
                     >
                         <View style={styles.bentoTop}>
                             <Ionicons name="trophy-outline" size={14} color={currentRank.color} />
-                            <Text style={styles.bentoLabel}>TIER</Text>
+                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.bentoLabel}>TIER</Text>
                         </View>
-                        <Text style={[styles.bentoValue, { color: currentRank.color, fontSize: 16 }]} numberOfLines={1}>
+                        <MetricText style={[styles.bentoValue, { color: currentRank.color, fontSize: 16 }]}>
                             {currentRank.title}
-                        </Text>
-                        <Text style={styles.bentoSub}>tier level</Text>
+                        </MetricText>
+                        <MetricText style={styles.bentoSub}>current rank</MetricText>
                     </TouchableOpacity>
-                </View>
+                </ResponsiveGrid>
 
                 {/* ── 3. Athlete Personal Details ── */}
                 <SectionHeader title="ATHLETE PROFILE" icon="person-outline" />
@@ -922,6 +924,7 @@ const styles = StyleSheet.create({
     },
     headerTitleWrap: { alignItems: "center" },
     headerTitle: {
+        flexShrink: 1,
         fontSize: 13,
         fontFamily: FAMILY.bold,
         color: COLORS.text,
@@ -1080,17 +1083,12 @@ const styles = StyleSheet.create({
     },
 
     /* Performance Bento Grid */
-    statsBento: {
-        flexDirection: "row",
-        gap: 10,
-        marginHorizontal: 20,
-        marginBottom: 8,
-    },
+
     bentoCard: {
         flex: 1,
         backgroundColor: COLORS.bgCard,
         borderRadius: RADIUS.lg,
-        padding: 14,
+        paddingVertical: 12, paddingHorizontal: 7,
         borderWidth: 1,
         borderColor: "rgba(255,255,255,0.06)",
         justifyContent: "space-between",
@@ -1100,18 +1098,21 @@ const styles = StyleSheet.create({
         borderColor: "rgba(255,255,255,0.12)",
     },
     bentoTop: {
+        justifyContent: "center",
         flexDirection: "row",
         alignItems: "center",
         gap: 5,
         marginBottom: 6,
     },
     bentoLabel: {
+        flexShrink: 1,
         fontSize: 8.5,
         fontFamily: FAMILY.bold,
         color: COLORS.textMuted,
         letterSpacing: 1,
     },
     bentoValue: {
+        minHeight: 28,
         fontSize: 20,
         fontFamily: FAMILY.monoBold,
         color: COLORS.text,

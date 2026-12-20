@@ -1,3 +1,4 @@
+import MetricText from "./MetricText";
 import React, { useState, useMemo, useCallback } from "react";
 import {
     View,
@@ -298,25 +299,25 @@ export default function WorkoutCalendar({ history = [], style, onLogWorkoutForDa
                     style={StyleSheet.absoluteFill}
                 />
                 <View style={styles.statItem}>
-                    <Text style={styles.statVal}>{monthStats.sessions}</Text>
-                    <Text style={styles.statLbl}>SESSIONS</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.statVal}>{monthStats.sessions}</Text>
+                    <MetricText style={styles.statLbl}>SESSIONS</MetricText>
                 </View>
                 <View style={styles.statDivider} />
                 <View style={styles.statItem}>
-                    <Text style={styles.statVal}>{monthStats.hours}<Text style={{ fontSize: 9 }}>h</Text></Text>
-                    <Text style={styles.statLbl}>ACTIVE TIME</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.statVal}>{monthStats.hours}<Text style={{ fontSize: 9 }}>h</Text></Text>
+                    <MetricText style={styles.statLbl}>ACTIVE TIME</MetricText>
                 </View>
                 <View style={styles.statDivider} />
                 <View style={styles.statItem}>
-                    <Text style={[styles.statVal, { color: COLORS.text }]}>{monthStats.consistency}%</Text>
-                    <Text style={styles.statLbl}>CONSISTENCY</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.statVal, { color: COLORS.text }]}>{monthStats.consistency}%</Text>
+                    <MetricText style={styles.statLbl}>CONSISTENCY</MetricText>
                 </View>
             </View>
 
             {/* Weekdays Row */}
             <View style={styles.weekdaysRow}>
                 {WEEKDAYS.map((day) => (
-                    <Text key={day} style={styles.weekdayLabel}>
+                    <Text adjustsFontSizeToFit numberOfLines={1} key={day} style={styles.weekdayLabel}>
                         {day}
                     </Text>
                 ))}
@@ -357,7 +358,7 @@ export default function WorkoutCalendar({ history = [], style, onLogWorkoutForDa
                                 {/* Today indicator pip */}
                                 {cell.isToday && !isSelected && <View style={styles.todayGlow} />}
 
-                                <Text
+                                <Text numberOfLines={1} adjustsFontSizeToFit
                                     style={[
                                         styles.cellText,
                                         !cell.isCurrentMonth && styles.cellTextOtherMonth,
@@ -742,7 +743,7 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         justifyContent: "space-between",
         marginBottom: 10,
-        paddingHorizontal: 2,
+        marginHorizontal: -2,
     },
     weekdayLabel: {
         flex: 1,

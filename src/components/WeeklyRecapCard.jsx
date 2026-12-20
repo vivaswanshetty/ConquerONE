@@ -1,3 +1,5 @@
+import MetricText from "./MetricText";
+import ResponsiveGrid from "./ResponsiveGrid";
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -30,7 +32,7 @@ export default function WeeklyRecapCard({
             <View style={styles.headerRow}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                     <Ionicons name="calendar-outline" size={12} color={COLORS.primary} />
-                    <Text style={styles.headerTitle}>7-DAY ATHLETE RECAP</Text>
+                    <Text style={styles.headerTitle}>7-DAY RECAP</Text>
                 </View>
                 <View style={styles.adherencePill}>
                     <Text style={styles.adherencePillText}>
@@ -40,24 +42,24 @@ export default function WeeklyRecapCard({
             </View>
 
             {/* Metrics 3-Col Row */}
-            <View style={styles.metricsRow}>
+            <ResponsiveGrid minimum={78} gap={6} style={{ marginBottom: 10 }}>
                 <View style={styles.metricCell}>
-                    <Text style={styles.metricLabel}>EXT. TONNAGE</Text>
-                    <Text style={styles.metricValue}>
+                    <MetricText style={styles.metricLabel}>VOLUME</MetricText>
+                    <MetricText style={styles.metricValue}>
                         {volume.externalTonnageKg ? `${Math.round(volume.externalTonnageKg)} kg` : "0 kg"}
-                    </Text>
+                    </MetricText>
                 </View>
                 <View style={styles.metricCell}>
-                    <Text style={styles.metricLabel}>HARD SETS</Text>
-                    <Text style={styles.metricValue}>{volume.totalWorkingSets || 0}</Text>
+                    <MetricText style={styles.metricLabel}>HARD SETS</MetricText>
+                    <MetricText style={styles.metricValue}>{volume.totalWorkingSets || 0}</MetricText>
                 </View>
                 <View style={styles.metricCell}>
-                    <Text style={styles.metricLabel}>NEW PRS</Text>
-                    <Text style={[styles.metricValue, { color: (performance.newPRCount > 0) ? "#30D158" : "#FFFFFF" }]}>
+                    <MetricText style={styles.metricLabel}>NEW PRS</MetricText>
+                    <MetricText style={[styles.metricValue, { color: (performance.newPRCount > 0) ? "#30D158" : "#FFFFFF" }]}>
                         {performance.newPRCount || 0}
-                    </Text>
+                    </MetricText>
                 </View>
-            </View>
+            </ResponsiveGrid>
 
             {/* Top Takeaways */}
             {takeaways.length > 0 && (
@@ -97,6 +99,7 @@ const styles = StyleSheet.create({
         overflow: "hidden",
     },
     headerRow: {
+        flexWrap: "wrap", gap: 6,
         flexDirection: "row",
         justifyContent: "space-between",
         alignItems: "center",
@@ -126,11 +129,7 @@ const styles = StyleSheet.create({
         includeFontPadding: false,
         textAlignVertical: "center",
     },
-    metricsRow: {
-        flexDirection: "row",
-        gap: 6,
-        marginBottom: 10,
-    },
+
     metricCell: {
         flex: 1,
         backgroundColor: "#0A0A0D",

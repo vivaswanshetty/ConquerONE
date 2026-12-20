@@ -133,7 +133,7 @@ export default function SignupScreen({ navigation }) {
                 >
                     {/* Header */}
                     <View style={styles.header}>
-                        <Text style={styles.title}>CREATE{"\n"}ACCOUNT</Text>
+                        <Text numberOfLines={2} adjustsFontSizeToFit style={styles.title}>CREATE{"\n"}ACCOUNT</Text>
                     </View>
 
                     {/* Form */}
@@ -209,7 +209,7 @@ export default function SignupScreen({ navigation }) {
                                         onPress={() => setGender(gender === g ? "" : g)}
                                         activeOpacity={0.7}
                                     >
-                                        <Text style={[styles.genderBtnText, gender === g && styles.genderBtnTextActive]}>
+                                        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.genderBtnText, gender === g && styles.genderBtnTextActive]}>
                                             {g.toUpperCase()}
                                         </Text>
                                     </TouchableOpacity>
@@ -273,7 +273,7 @@ export default function SignupScreen({ navigation }) {
                             >
                                 {loading
                                     ? <ActivityIndicator color="#fff" size="small" />
-                                    : <Text style={styles.ctaText}>CREATE ACCOUNT</Text>
+                                    : <Text adjustsFontSizeToFit numberOfLines={1} style={styles.ctaText}>CREATE ACCOUNT</Text>
                                 }
                             </LinearGradient>
                         </TouchableOpacity>
@@ -289,7 +289,7 @@ export default function SignupScreen({ navigation }) {
                         <View style={styles.socialRow}>
                             <TouchableOpacity style={styles.socialBtn} onPress={handleGoogleSignup} activeOpacity={0.7}>
                                 <Ionicons name="logo-google" size={18} color="#fff" />
-                                <Text style={styles.socialBtnText}>GOOGLE</Text>
+                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.socialBtnText}>GOOGLE</Text>
                             </TouchableOpacity>
 
                         </View>
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
         borderColor: COLORS.accent,
         backgroundColor: "rgba(237,234,227,0.08)",
     },
-    genderBtnText: { fontSize: 9, fontFamily: FAMILY.medium, color: COLORS.textMuted, letterSpacing: 1 },
+    genderBtnText: { flexShrink: 1, fontSize: 9, fontFamily: FAMILY.medium, color: COLORS.textMuted, letterSpacing: 1 },
     genderBtnTextActive: { color: COLORS.text },
 
     errorBox: {
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
 
     ctaBtn: { borderRadius: RADIUS.lg, overflow: "hidden", marginTop: 4 },
     ctaGradient: { paddingVertical: 18, alignItems: "center" },
-    ctaText: { fontSize: 13, fontFamily: FAMILY.bold, color: "#fff", letterSpacing: 2 },
+    ctaText: { flexShrink: 1, fontSize: 13, fontFamily: FAMILY.bold, color: "#fff", letterSpacing: 2 },
 
     footer: { flexDirection: "row", justifyContent: "center", alignItems: "center" },
     footerText: { fontSize: 13, fontFamily: FAMILY.regular, color: COLORS.textMuted },
@@ -370,5 +370,5 @@ const styles = StyleSheet.create({
         gap: 8, backgroundColor: "rgba(255,255,255,0.03)", borderRadius: RADIUS.md,
         paddingVertical: 14, borderWidth: 1, borderColor: "rgba(255,255,255,0.08)"
     },
-    socialBtnText: { fontSize: 10, fontFamily: FAMILY.medium, color: COLORS.text, letterSpacing: 1 },
+    socialBtnText: { flexShrink: 1, fontSize: 10, fontFamily: FAMILY.medium, color: COLORS.text, letterSpacing: 1 },
 });

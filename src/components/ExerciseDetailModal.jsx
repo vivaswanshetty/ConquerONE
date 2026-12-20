@@ -1,3 +1,4 @@
+import ResponsiveGrid from "./ResponsiveGrid";
 import React, { useMemo } from "react";
 import {
     View, Text, Modal, StyleSheet, TouchableOpacity, ScrollView,
@@ -148,10 +149,10 @@ export default function ExerciseDetailModal({
 
                     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
                         {/* ── 1. Performance Overview Grid ── */}
-                        <View style={styles.metricsGrid}>
+                        <ResponsiveGrid minimum={132} columns={2} gap={10} style={{ marginBottom: 10 }}>
                             <View style={styles.metricCard}>
-                                <Text style={styles.metricLabel}>LATEST PERFORMANCE</Text>
-                                <Text style={styles.metricValue}>
+                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.metricLabel}>LATEST PERFORMANCE</Text>
+                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.metricValue}>
                                     {latestSession ? (
                                         latestSession.maxWeight > 0
                                             ? `${latestSession.maxWeight} kg × ${latestSession.maxReps}`
@@ -164,8 +165,8 @@ export default function ExerciseDetailModal({
                             </View>
 
                             <View style={styles.metricCard}>
-                                <Text style={styles.metricLabel}>ALL-TIME BEST</Text>
-                                <Text style={styles.metricValue}>
+                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.metricLabel}>ALL-TIME BEST</Text>
+                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.metricValue}>
                                     {bestSession ? (
                                         bestSession.maxWeight > 0
                                             ? `${bestSession.maxWeight} kg × ${bestSession.maxReps}`
@@ -176,7 +177,7 @@ export default function ExerciseDetailModal({
                                     {bestSession ? bestSession.date : "No PR"}
                                 </Text>
                             </View>
-                        </View>
+                        </ResponsiveGrid>
 
                         {/* Estimated 1RM Card (Free-Weight / Machine only) */}
                         {(exMeta.category === "free_weight" || exMeta.category === "machine") && bestEstimated1RM !== null && (
@@ -354,7 +355,7 @@ const styles = StyleSheet.create({
 
     scrollContent: { paddingHorizontal: 20, paddingTop: 16 },
 
-    metricsGrid: { flexDirection: "row", gap: 10, marginBottom: 10 },
+
     metricCard: {
         flex: 1, backgroundColor: COLORS.bgCard, padding: 12, borderRadius: RADIUS.md,
         borderWidth: 1, borderColor: COLORS.border,

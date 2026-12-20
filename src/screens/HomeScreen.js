@@ -1,9 +1,10 @@
+import MetricText from "../components/MetricText";
 import Disclosure from "../components/Disclosure";
 import { dayKey, freezeSummary } from "../utils/streak";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
     View, Text, ScrollView, TouchableOpacity, StyleSheet,
-    AppState, Dimensions, StatusBar, Animated, ImageBackground, Image, Modal, Share, Easing,
+    AppState, Dimensions, useWindowDimensions, StatusBar, Animated, ImageBackground, Image, Modal, Share, Easing,
 } from "react-native";
 import { ScrollView as GestureScrollView, TouchableOpacity as GestureTouchableOpacity } from "react-native-gesture-handler";
 import { LinearGradient } from "expo-linear-gradient";
@@ -424,7 +425,25 @@ const renderSvgChart = (weeklyData) => {
     );
 };
 
+function DashboardStat({ label, value, color = COLORS.text, onPress, frozen = false }) {
+    return (
+        <TouchableOpacity style={styles.dashboardStatCell} onPress={onPress} activeOpacity={0.75}
+            accessibilityRole="button" accessibilityLabel={`${label}, ${value}${frozen ? ", protected today" : ""}`}>
+            <MetricText style={styles.dashboardStatLabel}>{label.toUpperCase()}</MetricText>
+            <View style={styles.dashboardValueLine}>
+                {frozen && <Ionicons name="snow" size={13} color={color} />}
+                <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15}
+                    style={[styles.dashboardStatValue, label === "Rank" && styles.dashboardRankValue, { color }]}>
+                    {value}
+                </Text>
+            </View>
+        </TouchableOpacity>
+    );
+}
+
 export default function HomeScreen({ navigation, route }) {
+    const { width: viewport, fontScale } = useWindowDimensions();
+    const stackStats = viewport < 350 || fontScale > 1.2;
     const insets = useSafeAreaInsets();
     const { user, profile = null } = useAuth();
     const cacheSnap = getMemCacheSnapshot();
@@ -984,7 +1003,7 @@ export default function HomeScreen({ navigation, route }) {
                                                                 </Svg>
                                                                 <View style={styles.heroBadgeContent}>
                                                                     <View style={[styles.heroBadgeDot, onBreak && { backgroundColor: "#98D5FF" }, isTodayFinished && { backgroundColor: "#30D158" }]} />
-                                                                    <Text style={styles.heroBadgeText}>
+                                                                    <Text numberOfLines={1} adjustsFontSizeToFit style={styles.heroBadgeText}>
                                                                         {onBreak ? "PROTECTED" : isTodayFinished ? "COMPLETED" : `TODAY · DAY 0${todayWorkout.day}`}
                                                                     </Text>
                                                                 </View>
@@ -1001,12 +1020,12 @@ export default function HomeScreen({ navigation, route }) {
                                                         <View style={styles.heroMetaRow}>
                                                             <View style={{ flexDirection: "row", gap: 20 }}>
                                                                 <View style={styles.heroMeta}>
-                                                                    <Text style={styles.heroMetaLabel}>VOLUME</Text>
-                                                                    <Text style={styles.heroMetaValue}>{todayWorkout.exercises.length} EX</Text>
+                                                                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.heroMetaLabel}>VOLUME</Text>
+                                                                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.heroMetaValue}>{todayWorkout.exercises.length} EX</Text>
                                                                 </View>
                                                                 <View style={styles.heroMeta}>
-                                                                    <Text style={styles.heroMetaLabel}>DURATION</Text>
-                                                                    <Text style={styles.heroMetaValue}>{totalTime(todayWorkout)} MIN</Text>
+                                                                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.heroMetaLabel}>DURATION</Text>
+                                                                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.heroMetaValue}>{totalTime(todayWorkout)} MIN</Text>
                                                                 </View>
                                                             </View>
 
@@ -1019,7 +1038,7 @@ export default function HomeScreen({ navigation, route }) {
                                                                 >
                                                                     <Polygon points={`10,0 ${heroCtaWidth},0 ${heroCtaWidth},42 0,42`} fill={isTodayFinished ? "#FF9500" : COLORS.primary} />
                                                                 </Svg>
-                                                                <Text style={styles.heroCtaText}>
+                                                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.heroCtaText}>
                                                                     {onBreak ? "View workout ›" : isTodayFinished ? "Train again ›" : "Start session ›"}
                                                                 </Text>
                                                             </View>
@@ -1042,7 +1061,7 @@ export default function HomeScreen({ navigation, route }) {
                             const progressInRank = nextRank
                                 ? Math.min((total - currentRank.min) / (nextRank.min - currentRank.min), 1)
                                 : 1;
-                            const progressPercent = total === 0 ? 0 : Math.round(progressInRank * 100);
+                            const progressPercent = Math.min(100, Math.max(0, Math.round(progressInRank * 100)));
                             const radius = 36;
                             const strokeWidth = 4.5;
                             const circumference = 2 * Math.PI * radius; // ~226.19
@@ -1057,128 +1076,78 @@ export default function HomeScreen({ navigation, route }) {
                                         }],
                                     }}
                                 >
-                                    <View style={styles.dashboardCard}>
-                                    <LinearGradient
-                                        colors={["#16161C", "#0D0D10"]}
-                                        start={{ x: 0, y: 0 }}
-                                        end={{ x: 0, y: 1 }}
-                                        style={StyleSheet.absoluteFillObject}
-                                        pointerEvents="none"
-                                    />
-                                    <LinearGradient
-                                        colors={["rgba(255, 255, 255, 0.12)", "rgba(255, 255, 255, 0.01)"]}
-                                        start={{ x: 0, y: 0 }}
-                                        end={{ x: 1, y: 0 }}
-                                        style={styles.dashboardCardHighlight}
-                                        pointerEvents="none"
-                                    />
-                                    {/* Left: SVG Rank Progress Ring */}
-                                    <TouchableOpacity
-                                        style={styles.dashboardRingWrapper}
-                                        activeOpacity={0.85}
-                                        onPress={() => {
-                                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                            navigation.navigate("Rank");
-                                        }}
-                                    >
-                                        <View style={styles.dashboardRingGlow} pointerEvents="none" />
-                                        <Svg width={86} height={86} style={{ transform: [{ rotate: "-90deg" }] }}>
-                                            <Defs>
-                                                <SvgGradient id="dashboardXpGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                                    <Stop offset="0%" stopColor={nextRank ? nextRank.color : "#FF4D4D"} />
-                                                    <Stop offset="100%" stopColor={currentRank.color || "#E31E24"} />
-                                                </SvgGradient>
-                                            </Defs>
-                                            <Circle
-                                                cx={43}
-                                                cy={43}
-                                                r={radius}
-                                                stroke="rgba(255, 255, 255, 0.06)"
-                                                strokeWidth={strokeWidth}
-                                                fill="none"
-                                            />
-                                            <Circle
-                                                cx={43}
-                                                cy={43}
-                                                r={radius}
-                                                stroke="url(#dashboardXpGrad)"
-                                                strokeWidth={strokeWidth}
-                                                fill="none"
-                                                strokeDasharray={circumference}
-                                                strokeDashoffset={strokeDashoffset}
-                                                strokeLinecap="round"
-                                            />
-                                        </Svg>
-                                        <View style={styles.dashboardRingTextContainer} pointerEvents="none">
-                                            <Text style={styles.dashboardRingPercent}>{progressPercent}%</Text>
-                                            <Text style={styles.dashboardRingLabel} numberOfLines={1}>
-                                                {nextRank ? `TO ${nextRank.title}` : "MAX RANK"}
-                                            </Text>
-                                        </View>
-                                    </TouchableOpacity>
-
-                                    {/* Right: 3 Stats Cells */}
-                                    <View style={styles.dashboardStatsRow}>
-                                        {/* Streak Cell */}
+                                    <View style={[styles.dashboardCard, stackStats && styles.stackedDashboard]}>
+                                        <LinearGradient
+                                            colors={["#16161C", "#0D0D10"]}
+                                            start={{ x: 0, y: 0 }}
+                                            end={{ x: 0, y: 1 }}
+                                            style={StyleSheet.absoluteFillObject}
+                                            pointerEvents="none"
+                                        />
+                                        <LinearGradient
+                                            colors={["rgba(255, 255, 255, 0.12)", "rgba(255, 255, 255, 0.01)"]}
+                                            start={{ x: 0, y: 0 }}
+                                            end={{ x: 1, y: 0 }}
+                                            style={styles.dashboardCardHighlight}
+                                            pointerEvents="none"
+                                        />
+                                        {/* Left: SVG Rank Progress Ring */}
                                         <TouchableOpacity
-                                            style={styles.dashboardStatCellStreak}
-                                            activeOpacity={0.8}
-                                            onPress={() => {
-                                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                                setStreakAnalyticsVisible(true);
-                                            }}
-                                        >
-                                            <Text style={styles.dashboardStatLabel}>STREAK</Text>
-                                            <Text
-                                                style={[
-                                                    styles.dashboardStatValue,
-                                                    { color: isFrozen ? "#98D5FF" : streak > 0 ? "#FF9500" : COLORS.textSub }
-                                                ]}
-                                                numberOfLines={1}
-                                            >
-                                                {isFrozen && <Ionicons name="snow" size={13} />} {streak}D
-                                            </Text>
-                                        </TouchableOpacity>
-
-                                        <View style={styles.dashboardStatDivider} />
-
-                                        {/* Sessions Cell */}
-                                        <TouchableOpacity style={styles.dashboardStatCellSessions} accessibilityRole="button" onPress={() => navigation.navigate("History")}>
-                                            <Text style={styles.dashboardStatLabel}>SESSIONS</Text>
-                                            <Text
-                                                style={[styles.dashboardStatValue, { color: "#FFFFFF" }]}
-                                                numberOfLines={1}
-                                            >
-                                                {total}
-                                            </Text>
-                                        </TouchableOpacity>
-
-                                        <View style={styles.dashboardStatDivider} />
-
-                                        {/* Rank Cell */}
-                                        <TouchableOpacity
-                                            style={styles.dashboardStatCellRank}
-                                            activeOpacity={0.8}
+                                            style={styles.dashboardRingWrapper}
+                                            accessibilityRole="button" accessibilityLabel={nextRank ? `${progressPercent}% to ${nextRank.title}` : "Maximum rank"}
+                                            activeOpacity={0.85}
                                             onPress={() => {
                                                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                                                 navigation.navigate("Rank");
                                             }}
                                         >
-                                            <Text style={styles.dashboardStatLabel}>RANK</Text>
-                                            <Text
-                                                style={[
-                                                    styles.dashboardStatValue,
-                                                    styles.dashboardRankValue,
-                                                    { color: currentRank?.color || "#FF9500" }
-                                                ]}
-                                                numberOfLines={1}
-                                                adjustsFontSizeToFit
-                                                minimumFontScale={0.75}
-                                            >
-                                                {currentRank?.title || "RECRUIT"}
-                                            </Text>
+                                            <View style={styles.dashboardRingGlow} pointerEvents="none" />
+                                            <Svg width={82} height={82} viewBox="0 0 86 86" style={{ transform: [{ rotate: "-90deg" }] }}>
+                                                <Defs>
+                                                    <SvgGradient id="dashboardXpGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                                        <Stop offset="0%" stopColor={nextRank ? nextRank.color : "#FF4D4D"} />
+                                                        <Stop offset="100%" stopColor={currentRank.color || "#E31E24"} />
+                                                    </SvgGradient>
+                                                </Defs>
+                                                <Circle
+                                                    cx={43}
+                                                    cy={43}
+                                                    r={radius}
+                                                    stroke="rgba(255, 255, 255, 0.06)"
+                                                    strokeWidth={strokeWidth}
+                                                    fill="none"
+                                                />
+                                                <Circle
+                                                    cx={43}
+                                                    cy={43}
+                                                    r={radius}
+                                                    stroke="url(#dashboardXpGrad)"
+                                                    strokeWidth={strokeWidth}
+                                                    fill="none"
+                                                    strokeDasharray={circumference}
+                                                    strokeDashoffset={strokeDashoffset}
+                                                    strokeLinecap="round"
+                                                />
+                                            </Svg>
+                                            <View style={styles.dashboardRingTextContainer} pointerEvents="none">
+                                                <MetricText maxFontSizeMultiplier={1.15} style={styles.dashboardRingPercent}>{progressPercent}%</MetricText>
+                                                <MetricText maxFontSizeMultiplier={1.15} style={styles.dashboardRingLabel}>
+                                                    {nextRank ? `TO ${nextRank.title}` : "MAX RANK"}
+                                                </MetricText>
+                                            </View>
                                         </TouchableOpacity>
-                                    </View>
+
+                                        {/* Right: 3 Stats Cells */}
+                                        <View style={[styles.dashboardStatsRow, stackStats ? { width: "100%" } : { flex: 1 }]}>
+                                            <DashboardStat label="Streak" value={`${streak}D`} frozen={isFrozen}
+                                                color={isFrozen ? "#98D5FF" : streak > 0 ? "#FF9500" : COLORS.textSub}
+                                                onPress={() => setStreakAnalyticsVisible(true)} />
+                                            <View style={styles.dashboardStatDivider} />
+                                            <DashboardStat label="Sessions" value={total} onPress={() => navigation.navigate("History")} />
+                                            <View style={styles.dashboardStatDivider} />
+                                            <DashboardStat label="Rank" value={currentRank.title} color={currentRank.color}
+                                                onPress={() => navigation.navigate("Rank")} />
+                                        </View>
                                     </View>
                                 </Animated.View>
                             );
@@ -1190,7 +1159,7 @@ export default function HomeScreen({ navigation, route }) {
                             <TouchableOpacity style={styles.createLink} hitSlop={10} accessibilityRole="button"
                                 onPress={() => navigation.navigate("CustomWorkout")}>
                                 <Ionicons name="add" size={16} color="#FF7378" />
-                                <Text style={styles.createLabel}>Custom</Text>
+                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.createLabel}>Custom</Text>
                             </TouchableOpacity>
                         </View>
 
@@ -1235,7 +1204,7 @@ export default function HomeScreen({ navigation, route }) {
                                             <Text style={styles.libraryTitleText}>{getLibraryTitle(day)}</Text>
                                             <View style={styles.libraryMeta}>
                                                 <View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: color }} />
-                                                <Text style={styles.libraryCount}>{day.isRest ? "RECOVERY" : day.exercises.length + " EXERCISES"}</Text>
+                                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.libraryCount}>{day.isRest ? "RECOVERY" : day.exercises.length + " EXERCISES"}</Text>
                                             </View>
                                         </View>
                                     </TouchableOpacity>
@@ -1252,7 +1221,7 @@ export default function HomeScreen({ navigation, route }) {
                                 <TouchableOpacity key={label} accessibilityRole="button" style={styles.shortcut}
                                     onPress={() => navigation.navigate(screen, initialTab == null ? undefined : { initialTab })}>
                                     <Ionicons name={icon} size={19} color="#D8DAE2" />
-                                    <Text style={styles.shortcutLabel}>{label}</Text>
+                                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.shortcutLabel}>{label}</Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
@@ -1262,11 +1231,11 @@ export default function HomeScreen({ navigation, route }) {
                             <View style={styles.reviewBody}>
                                 <View style={styles.reviewActions}>
                                     <TouchableOpacity style={styles.reviewButton} onPress={() => setReadinessModalVisible(true)}>
-                                        <Text style={styles.shortcutLabel}>{todayReadiness ? "Edit check-in" : "Check in"}</Text>
+                                        <Text adjustsFontSizeToFit numberOfLines={1} style={styles.shortcutLabel}>{todayReadiness ? "Edit check-in" : "Check in"}</Text>
                                     </TouchableOpacity>
                                     {dailyAthleteCommand && (
                                         <TouchableOpacity style={styles.reviewButton} onPress={() => setWhyModalVisible(true)}>
-                                            <Text style={styles.shortcutLabel}>Today’s guidance</Text>
+                                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.shortcutLabel}>Today’s guidance</Text>
                                         </TouchableOpacity>
                                     )}
                                 </View>
@@ -2180,7 +2149,7 @@ function RestDayCard({ navigation }) {
 
                     {/* Bottom Action Footer */}
                     <View style={styles.restFooterRow}>
-                        <Text style={styles.restFooterText}>View Recovery Guide</Text>
+                        <Text adjustsFontSizeToFit numberOfLines={1} style={styles.restFooterText}>View Recovery Guide</Text>
                         <Ionicons name="chevron-forward" size={14} color={COLORS.primary} />
                     </View>
                 </View>
@@ -2402,6 +2371,7 @@ const styles = StyleSheet.create({
         backgroundColor: COLORS.primary,
     },
     heroBadgeText: {
+        flexShrink: 1,
         fontSize: 10.5,
         fontFamily: FAMILY.bold,
         color: "#FFFFFF",
@@ -2435,6 +2405,7 @@ const styles = StyleSheet.create({
         gap: 2,
     },
     heroMetaLabel: {
+        flexShrink: 1,
         fontSize: 9,
         fontFamily: FAMILY.regular,
         color: COLORS.textMuted,
@@ -2443,6 +2414,7 @@ const styles = StyleSheet.create({
         includeFontPadding: false,
     },
     heroMetaValue: {
+        flexShrink: 1,
         fontSize: 13,
         fontFamily: FAMILY.monoBold,
         color: "#FFFFFF",
@@ -2457,6 +2429,7 @@ const styles = StyleSheet.create({
         paddingLeft: 5,
     },
     heroCtaText: {
+        flexShrink: 1,
         fontSize: 12.5,
         fontFamily: FAMILY.bold,
         color: "#FFFFFF",
@@ -2467,119 +2440,26 @@ const styles = StyleSheet.create({
 
     // Unified Horizontal Dashboard Card
     dashboardCard: {
-        marginHorizontal: SPACING.base,
-        marginTop: 12,
-        marginBottom: 0,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: "rgba(255, 255, 255, 0.09)",
-        backgroundColor: "#0D0D10",
-        paddingVertical: 14,
-        paddingHorizontal: 16,
-        flexDirection: "row",
-        alignItems: "center",
-        position: "relative",
-        overflow: "hidden",
+        marginHorizontal: SPACING.base, marginTop: 12, borderRadius: 20, borderWidth: 1,
+        borderColor: "#FFFFFF17", backgroundColor: "#0D0D10", padding: 12,
+        flexDirection: "row", alignItems: "center", overflow: "hidden", gap: 8,
     },
-    dashboardCardHighlight: {
-        position: "absolute",
-        top: 0,
-        left: 0,
-        right: 0,
-        height: 1,
-    },
-    dashboardRingWrapper: {
-        width: 86,
-        height: 86,
-        alignItems: "center",
-        justifyContent: "center",
-        marginRight: 8,
-        position: "relative",
-    },
-    dashboardRingGlow: {
-        position: "absolute",
-        width: 58,
-        height: 58,
-        borderRadius: 29,
-        backgroundColor: "rgba(227, 30, 36, 0.12)",
-    },
+    stackedDashboard: { flexDirection: "column", paddingVertical: 14, gap: 14 },
+    dashboardCardHighlight: { position: "absolute", top: 0, left: 0, right: 0, height: 1 },
+    dashboardRingWrapper: { width: 82, height: 82, alignItems: "center", justifyContent: "center" },
+    dashboardRingGlow: { position: "absolute", width: 60, height: 60, borderRadius: 30, backgroundColor: "#E31E2414" },
     dashboardRingTextContainer: {
-        ...StyleSheet.absoluteFillObject,
-        alignItems: "center",
-        justifyContent: "center",
+        ...StyleSheet.absoluteFillObject, paddingHorizontal: 12, justifyContent: "center", gap: 2,
     },
-    dashboardRingPercent: {
-        fontSize: 20,
-        fontFamily: FAMILY.bold,
-        color: "#FFFFFF",
-        lineHeight: 22,
-        letterSpacing: -0.5,
-        includeFontPadding: false,
-        textAlign: "center",
-    },
-    dashboardRingLabel: {
-        fontSize: 8,
-        fontFamily: FAMILY.monoBold,
-        letterSpacing: 1.2,
-        color: COLORS.textMuted,
-        lineHeight: 10,
-        includeFontPadding: false,
-        marginTop: 2,
-        textAlign: "center",
-    },
-    dashboardStatsRow: {
-        flex: 1,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-    },
-    dashboardStatCellStreak: {
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingVertical: 2,
-    },
-    dashboardStatCellSessions: {
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingVertical: 2,
-    },
-    dashboardStatCellRank: {
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingVertical: 2,
-        paddingHorizontal: 2,
-    },
-    dashboardStatLabel: {
-        fontSize: 9,
-        fontFamily: FAMILY.regular,
-        color: COLORS.textSub,
-        letterSpacing: 0.8,
-        textTransform: "uppercase",
-        marginBottom: 4,
-        textAlign: "center",
-        includeFontPadding: false,
-    },
-    dashboardStatValue: {
-        fontSize: 22,
-        fontFamily: FAMILY.monoBold,
-        textAlign: "center",
-        includeFontPadding: false,
-        lineHeight: 26,
-    },
-    dashboardRankValue: {
-        fontSize: 13,
-        fontFamily: FAMILY.bold,
-        letterSpacing: 0.3,
-        lineHeight: 26,
-    },
-    dashboardStatDivider: {
-        width: 1,
-        height: 28,
-        backgroundColor: "rgba(255, 255, 255, 0.10)",
-    },
+    dashboardRingPercent: { fontSize: 19, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: -0.4 },
+    dashboardRingLabel: { fontSize: 8, fontFamily: FAMILY.semibold, color: "#B8B9C1", letterSpacing: 0.25 },
+    dashboardStatsRow: { flexDirection: "row", alignItems: "center" },
+    dashboardStatCell: { flex: 1, minWidth: 0, paddingHorizontal: 4, paddingVertical: 4, gap: 4 },
+    dashboardStatLabel: { fontSize: 10, fontFamily: FAMILY.medium, color: "#ADB0BA", letterSpacing: 0.3 },
+    dashboardValueLine: { height: 28, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3 },
+    dashboardStatValue: { flexShrink: 1, fontSize: 20, fontFamily: FAMILY.monoBold, includeFontPadding: false, textAlign: "center" },
+    dashboardRankValue: { fontSize: 15, fontFamily: FAMILY.bold },
+    dashboardStatDivider: { width: StyleSheet.hairlineWidth, height: 34, backgroundColor: "#FFFFFF2E" },
 
     // ── ATHLETE PERFORMANCE SNAPSHOT CARD ──
     snapshotCard: {
@@ -3148,6 +3028,7 @@ const styles = StyleSheet.create({
         marginTop: 4,
     },
     restFooterText: {
+        flexShrink: 1,
         fontSize: 11.5,
         fontFamily: FAMILY.bold,
         color: COLORS.primary,
@@ -3204,15 +3085,15 @@ const styles = StyleSheet.create({
     },
 
     createLink: { flexDirection: "row", alignItems: "center", gap: 3 },
-    createLabel: { color: "#FF7378", fontFamily: FAMILY.sans, fontSize: 13 },
+    createLabel: { flexShrink: 1, color: "#FF7378", fontFamily: FAMILY.sans, fontSize: 13 },
     shortcuts: {
         flexDirection: "row", marginHorizontal: 16, marginTop: 16, paddingVertical: 6,
         backgroundColor: "#121318", borderRadius: 18, marginBottom: 6,
     },
     shortcut: { flex: 1, alignItems: "center", justifyContent: "center", gap: 7, minHeight: 62 },
-    shortcutLabel: { color: "#E5E7ED", fontFamily: FAMILY.sans, fontSize: 13 },
+    shortcutLabel: { flexShrink: 1, textAlign: "center", maxWidth: "100%", color: "#E5E7ED", fontFamily: FAMILY.sans, fontSize: 13 },
     reviewActions: { flexDirection: "row", gap: 10 },
-    reviewButton: { flex: 1, backgroundColor: "#1A1C23", alignItems: "center", justifyContent: "center", borderRadius: 12, minHeight: 44 },
+    reviewButton: { flex: 1, paddingHorizontal: 6, backgroundColor: "#1A1C23", alignItems: "center", justifyContent: "center", borderRadius: 12, minHeight: 44 },
     reviewBody: { gap: 12, paddingHorizontal: 16 },
     // Library Horizontal Cards
     libraryScroll: {
@@ -3233,7 +3114,7 @@ const styles = StyleSheet.create({
     libraryToday: { fontSize: 10, fontFamily: FAMILY.bold, color: "#fff", textShadowColor: "#000", textShadowRadius: 5 },
     libraryTitleText: { fontSize: 21, fontFamily: FAMILY.accent2, color: "#fff", lineHeight: 22 },
     libraryMeta: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 9 },
-    libraryCount: { fontSize: 9, color: "#CBD0D9", fontFamily: FAMILY.monoBold, letterSpacing: 0.6 },
+    libraryCount: { flexShrink: 1, fontSize: 9, color: "#CBD0D9", fontFamily: FAMILY.monoBold, letterSpacing: 0.6 },
 
 
     // Moments

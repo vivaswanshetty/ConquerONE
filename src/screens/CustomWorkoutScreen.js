@@ -478,7 +478,7 @@ export default function CustomWorkoutScreen({ navigation }) {
                     </TouchableOpacity>
 
                     <View style={styles.headerCenter}>
-                        <Text style={styles.headerTitle}>CUSTOM WORKOUT</Text>
+                        <Text adjustsFontSizeToFit numberOfLines={1} style={styles.headerTitle}>CUSTOM WORKOUT</Text>
                     </View>
 
                     <View style={[styles.countBadge, selected.size > 0 && styles.countBadgeActive]}>
@@ -657,7 +657,7 @@ export default function CustomWorkoutScreen({ navigation }) {
                                     onPress={() => setActiveTab("ALL")}
                                     activeOpacity={0.8}
                                 >
-                                    <Text style={styles.emptyActionBtnText}>BROWSE ALL MOVEMENTS</Text>
+                                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.emptyActionBtnText}>BROWSE ALL MOVEMENTS</Text>
                                 </TouchableOpacity>
                             </View>
                         ) : (
@@ -764,7 +764,7 @@ export default function CustomWorkoutScreen({ navigation }) {
                             activeOpacity={0.8}
                         >
                             <Ionicons name="bookmark-outline" size={15} color={COLORS.text} />
-                            <Text style={styles.dockSaveBtnText}>SAVE ROUTINE</Text>
+                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.dockSaveBtnText}>SAVE ROUTINE</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
@@ -779,7 +779,7 @@ export default function CustomWorkoutScreen({ navigation }) {
                                 style={StyleSheet.absoluteFill}
                             />
                             <Ionicons name="play" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                            <Text style={styles.dockStartBtnText}>START WORKOUT</Text>
+                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.dockStartBtnText}>START WORKOUT</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -838,7 +838,7 @@ export default function CustomWorkoutScreen({ navigation }) {
                                     style={StyleSheet.absoluteFill}
                                 />
                                 <Ionicons name="checkmark-circle" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                                <Text style={styles.modalActionBtnText}>SAVE TO MY ROUTINES</Text>
+                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.modalActionBtnText}>SAVE TO MY ROUTINES</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -953,7 +953,7 @@ function PresetPackCard({ pack, onStart, onLoad }) {
             <View style={styles.cardActionsRow}>
                 <TouchableOpacity style={styles.cardSecondaryBtn} onPress={onLoad} activeOpacity={0.8}>
                     <Ionicons name="layers-outline" size={13} color={COLORS.textSub} style={{ marginRight: 5 }} />
-                    <Text style={styles.cardSecondaryBtnText}>LOAD IN BUILDER</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.cardSecondaryBtnText}>LOAD IN BUILDER</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.cardPrimaryBtn} onPress={onStart} activeOpacity={0.85}>
@@ -964,7 +964,7 @@ function PresetPackCard({ pack, onStart, onLoad }) {
                         style={StyleSheet.absoluteFill}
                     />
                     <Ionicons name="play" size={13} color="#FFFFFF" style={{ marginRight: 5 }} />
-                    <Text style={styles.cardPrimaryBtnText}>START WORKOUT</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.cardPrimaryBtnText}>START WORKOUT</Text>
                 </TouchableOpacity>
             </View>
         </View>
@@ -999,7 +999,7 @@ function RoutineCard({ routine, onStart, onLoad, onDelete }) {
             <View style={styles.cardActionsRow}>
                 <TouchableOpacity style={styles.cardSecondaryBtn} onPress={onLoad} activeOpacity={0.8}>
                     <Ionicons name="create-outline" size={13} color={COLORS.textSub} style={{ marginRight: 5 }} />
-                    <Text style={styles.cardSecondaryBtnText}>LOAD IN BUILDER</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.cardSecondaryBtnText}>LOAD IN BUILDER</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.cardPrimaryBtn} onPress={onStart} activeOpacity={0.85}>
@@ -1010,7 +1010,7 @@ function RoutineCard({ routine, onStart, onLoad, onDelete }) {
                         style={StyleSheet.absoluteFill}
                     />
                     <Ionicons name="play" size={13} color="#FFFFFF" style={{ marginRight: 5 }} />
-                    <Text style={styles.cardPrimaryBtnText}>START ROUTINE</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.cardPrimaryBtnText}>START ROUTINE</Text>
                 </TouchableOpacity>
             </View>
         </View>
@@ -1050,6 +1050,7 @@ const styles = StyleSheet.create({
         alignItems: "center",
     },
     headerTitle: {
+        flexShrink: 1,
         fontSize: 15,
         fontFamily: FAMILY.bold,
         color: "#FFFFFF",
@@ -1378,6 +1379,7 @@ const styles = StyleSheet.create({
         justifyContent: "center",
     },
     cardSecondaryBtnText: {
+        flexShrink: 1,
         fontSize: 9.5,
         fontFamily: FAMILY.monoBold,
         color: COLORS.textSub,
@@ -1393,6 +1395,7 @@ const styles = StyleSheet.create({
         overflow: "hidden",
     },
     cardPrimaryBtnText: {
+        flexShrink: 1,
         fontSize: 10.5,
         fontFamily: FAMILY.bold,
         color: "#FFFFFF",
@@ -1434,6 +1437,7 @@ const styles = StyleSheet.create({
         borderColor: "rgba(255, 255, 255, 0.15)",
     },
     emptyActionBtnText: {
+        flexShrink: 1,
         fontSize: 9.5,
         fontFamily: FAMILY.monoBold,
         color: "#FFFFFF",
@@ -1511,6 +1515,7 @@ const styles = StyleSheet.create({
         gap: 5,
     },
     dockSaveBtnText: {
+        flexShrink: 1,
         fontSize: 10.5,
         fontFamily: FAMILY.bold,
         color: "#FFFFFF",
@@ -1531,6 +1536,7 @@ const styles = StyleSheet.create({
         elevation: 6,
     },
     dockStartBtnText: {
+        flexShrink: 1,
         fontSize: 11.5,
         fontFamily: FAMILY.bold,
         color: "#FFFFFF",
@@ -1619,6 +1625,7 @@ const styles = StyleSheet.create({
         overflow: "hidden",
     },
     modalActionBtnText: {
+        flexShrink: 1,
         fontSize: 11.5,
         fontFamily: FAMILY.bold,
         color: "#FFFFFF",

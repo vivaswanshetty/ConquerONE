@@ -2003,8 +2003,8 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                     <Ionicons name="close" size={20} color={COLORS.text} />
                 </TouchableOpacity>
                 <View style={styles.topCenter}>
-                    <Text style={styles.topTitle}>{activeDay?.target || "Workout"}</Text>
-                    <Text style={styles.topSub}>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.topTitle}>{activeDay?.target || "Workout"}</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.topSub}>
                         {activeProgram?.isTemporaryDeload ? "Deload · " : ""}{pct}% complete
                     </Text>
                 </View>
@@ -2173,7 +2173,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                                 activeOpacity={0.8}
                             >
                                 <Ionicons name="clipboard-outline" size={16} color={COLORS.text} />
-                                <Text style={styles.logPRText}>Log Performance</Text>
+                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.logPRText}>Log Performance</Text>
                             </TouchableOpacity>
                         )}
 
@@ -2255,7 +2255,7 @@ export default function ActiveWorkoutScreen({ navigation, route }) {
                         />
 
                         <View style={styles.jumpHeader}>
-                            <Text style={styles.jumpTitle}>WORKOUT NAVIGATOR</Text>
+                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.jumpTitle}>WORKOUT NAVIGATOR</Text>
                             <TouchableOpacity onPress={() => setJumpModal(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
                                 <Ionicons name="close" size={22} color={COLORS.text} />
                             </TouchableOpacity>
@@ -2390,8 +2390,8 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20, paddingBottom: 12,
     },
     topCenter: { alignItems: "center", flex: 1 },
-    topTitle: { fontSize: 15, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: -0.2 },
-    topSub: { fontSize: 10, fontFamily: FAMILY.mono, color: COLORS.textSub, marginTop: 2 },
+    topTitle: { flexShrink: 1, fontSize: 15, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: -0.2 },
+    topSub: { flexShrink: 1, fontSize: 10, fontFamily: FAMILY.mono, color: COLORS.textSub, marginTop: 2 },
     quitBtn: {
         width: 36, height: 36, borderRadius: RADIUS.pill,
         backgroundColor: COLORS.bgCard, alignItems: "center", justifyContent: "center",
@@ -2481,6 +2481,7 @@ const styles = StyleSheet.create({
         elevation: 4,
     },
     ctrlMainWideText: {
+        flexShrink: 1, textAlign: "center",
         fontSize: 14, fontFamily: FAMILY.semibold, color: COLORS.text, letterSpacing: 0.5,
     },
     ctrlSec: {
@@ -2497,7 +2498,7 @@ const styles = StyleSheet.create({
         borderWidth: 1, borderColor: COLORS.border,
         marginTop: 36,
     },
-    logPRText: { fontSize: 12, color: COLORS.text, fontFamily: FAMILY.semibold },
+    logPRText: { flexShrink: 1, fontSize: 12, color: COLORS.text, fontFamily: FAMILY.semibold },
 
     formCard: {
         backgroundColor: COLORS.bgCard, marginTop: 32, marginHorizontal: 20,
@@ -2533,7 +2534,7 @@ const styles = StyleSheet.create({
         overflow: "hidden",
     },
     jumpHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 },
-    jumpTitle: { fontSize: 13, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: 1 },
+    jumpTitle: { flexShrink: 1, fontSize: 13, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: 1 },
     jumpItem: {
         flexDirection: "row", alignItems: "center", paddingVertical: 12, paddingHorizontal: 12, borderBottomWidth: 1,
         borderBottomColor: "rgba(255,255,255,0.06)", gap: 12, borderRadius: 14,

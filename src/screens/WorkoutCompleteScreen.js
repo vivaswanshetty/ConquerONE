@@ -1,3 +1,4 @@
+import MetricText from "../components/MetricText";
 import RecordBurst, { gold } from "../components/RecordBurst";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -269,18 +270,18 @@ export default function WorkoutCompleteScreen({ navigation, route }) {
                     {/* Symmetric Stats Row */}
                     <View style={styles.statsRow}>
                         <View style={styles.statBox}>
-                            <Text style={styles.statLabel}>DURATION</Text>
-                            <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{formatDuration(durationSec)}</Text>
+                            <MetricText style={styles.statLabel}>DURATION</MetricText>
+                            <MetricText style={styles.statValue}>{formatDuration(durationSec)}</MetricText>
                         </View>
                         <View style={[styles.statBox, styles.statBoxCenter]}>
-                            <Text style={styles.statLabel}>STREAK</Text>
-                            <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{streak}d</Text>
+                            <MetricText style={styles.statLabel}>STREAK</MetricText>
+                            <MetricText style={styles.statValue}>{streak}d</MetricText>
                         </View>
                         <View style={styles.statBox}>
-                            <Text style={styles.statLabel}>{showCalories ? "CALORIES" : "SESSIONS"}</Text>
-                            <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+                            <MetricText style={styles.statLabel}>{showCalories ? "CALORIES" : "SESSIONS"}</MetricText>
+                            <MetricText style={styles.statValue}>
                                 {showCalories ? `${caloriesBurned}` : total}
-                            </Text>
+                            </MetricText>
                         </View>
                     </View>
 
@@ -311,7 +312,7 @@ export default function WorkoutCompleteScreen({ navigation, route }) {
                                     <View key={i} style={styles.prRow}>
                                         <Text style={styles.prName} numberOfLines={1}>{pr.name}</Text>
                                         <View style={styles.prValBox}>
-                                            <Text style={styles.prVal}>
+                                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.prVal}>
                                                 {pr.durationSec ? `${pr.durationSec}s` : [pr.weightKg > 0 && `${pr.weightKg}kg`, pr.reps > 0 && `${pr.reps} reps`].filter(Boolean).join(" · ")}
                                             </Text>
                                         </View>
@@ -329,7 +330,7 @@ export default function WorkoutCompleteScreen({ navigation, route }) {
                             activeOpacity={0.85}
                         >
                             <Ionicons name="share-social-outline" size={18} color={COLORS.text} />
-                            <Text style={styles.shareBtnText}>SHARE SESSION</Text>
+                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.shareBtnText}>SHARE SESSION</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
@@ -337,7 +338,7 @@ export default function WorkoutCompleteScreen({ navigation, route }) {
                             onPress={() => navigation.navigate("Main")}
                             activeOpacity={0.85}
                         >
-                            <Text style={styles.homeBtnText}>DONE</Text>
+                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.homeBtnText}>DONE</Text>
                         </TouchableOpacity>
                     </View>
 
@@ -512,7 +513,7 @@ const styles = StyleSheet.create({
         borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.border,
         paddingVertical: 18, marginBottom: 24,
     },
-    statBox: { flex: 1, alignItems: "center", justifyContent: "center", gap: 2 },
+    statBox: { flex: 1, minWidth: 0, paddingHorizontal: 6, alignItems: "center", justifyContent: "center", gap: 2 },
     statBoxCenter: { borderLeftWidth: 1, borderRightWidth: 1, borderColor: COLORS.border },
     statLabel: { fontSize: 8.5, fontFamily: FAMILY.bold, color: COLORS.textMuted, letterSpacing: 1.2, marginBottom: 2 },
     statValue: { fontSize: 20, fontFamily: FAMILY.monoBold, color: COLORS.text, letterSpacing: -0.5 },
@@ -553,6 +554,7 @@ const styles = StyleSheet.create({
         gap: 8,
     },
     shareBtnText: {
+        flexShrink: 1,
         fontSize: 12,
         fontFamily: FAMILY.bold,
         color: COLORS.text,
@@ -567,6 +569,7 @@ const styles = StyleSheet.create({
         justifyContent: "center",
     },
     homeBtnText: {
+        flexShrink: 1,
         fontSize: 12.5,
         fontFamily: FAMILY.bold,
         color: "#FFFFFF",

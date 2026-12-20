@@ -1,3 +1,4 @@
+import MetricText from "./MetricText";
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -136,15 +137,15 @@ export default function ExerciseTargetCard({ targetInfo, compact = false }) {
             {/* Target vs Baseline Comparison */}
             <View style={styles.comparisonGrid}>
                 <View style={styles.metricColumn}>
-                    <Text style={styles.columnLabel}>LAST SESSION</Text>
-                    <Text style={styles.columnValue}>{formatLast()}</Text>
+                    <MetricText style={styles.columnLabel}>LAST SESSION</MetricText>
+                    <MetricText style={styles.columnValue}>{formatLast()}</MetricText>
                 </View>
                 <View style={styles.arrowColumn}>
                     <Ionicons name="arrow-forward" size={14} color="#4A4A50" />
                 </View>
                 <View style={styles.metricColumn}>
-                    <Text style={[styles.columnLabel, { color: badgeColor }]}>TARGET</Text>
-                    <Text style={[styles.columnValue, styles.targetValue]}>{formatTarget()}</Text>
+                    <MetricText style={[styles.columnLabel, { color: badgeColor }]}>TARGET</MetricText>
+                    <MetricText style={[styles.columnValue, styles.targetValue]}>{formatTarget()}</MetricText>
                 </View>
             </View>
 
@@ -183,10 +184,12 @@ const styles = StyleSheet.create({
         marginBottom: 6,
     },
     actionHeader: {
+        flexShrink: 1,
         flexDirection: "row",
         alignItems: "center",
     },
     badgeText: {
+        flexShrink: 1,
         fontFamily: FAMILY.chakraBold,
         fontSize: 11,
         letterSpacing: 0.8,
@@ -218,6 +221,7 @@ const styles = StyleSheet.create({
         borderColor: "rgba(255, 255, 255, 0.08)",
     },
     metricColumn: {
+        minWidth: 0,
         flex: 1,
     },
     arrowColumn: {

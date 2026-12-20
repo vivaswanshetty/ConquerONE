@@ -1,3 +1,4 @@
+import ResponsiveGrid from "../components/ResponsiveGrid";
 import Disclosure from "../components/Disclosure";
 import React, { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import {
@@ -1284,7 +1285,7 @@ export default function HistoryScreen({ navigation }) {
                 <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} activeOpacity={0.7}>
                     <Ionicons name="chevron-back" size={22} color={COLORS.text} />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>HISTORY</Text>
+                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.headerTitle}>HISTORY</Text>
                 <TouchableOpacity
                     style={styles.headerLogBtn}
                     onPress={() => {
@@ -1295,7 +1296,7 @@ export default function HistoryScreen({ navigation }) {
                     activeOpacity={0.75}
                 >
                     <Ionicons name="add" size={14} color="#FFF" style={{ marginRight: 2 }} />
-                    <Text style={styles.headerLogBtnText}>LOG</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.headerLogBtnText}>LOG</Text>
                 </TouchableOpacity>
             </View>
 
@@ -1320,7 +1321,7 @@ export default function HistoryScreen({ navigation }) {
                             size={13}
                             color={activeTab === "analytics" ? COLORS.primary : COLORS.textMuted}
                         />
-                        <Text style={[styles.tabLabel, activeTab === "analytics" && styles.tabLabelActive]}>
+                        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.tabLabel, activeTab === "analytics" && styles.tabLabelActive]}>
                             ANALYTICS
                         </Text>
                     </TouchableOpacity>
@@ -1343,7 +1344,7 @@ export default function HistoryScreen({ navigation }) {
                             size={13}
                             color={activeTab === "logs" ? COLORS.primary : COLORS.textMuted}
                         />
-                        <Text style={[styles.tabLabel, activeTab === "logs" && styles.tabLabelActive]}>
+                        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.tabLabel, activeTab === "logs" && styles.tabLabelActive]}>
                             LOGS
                         </Text>
                         {history.length > 0 && (
@@ -1373,7 +1374,7 @@ export default function HistoryScreen({ navigation }) {
                             size={13}
                             color={activeTab === "cards" ? COLORS.primary : COLORS.textMuted}
                         />
-                        <Text style={[styles.tabLabel, activeTab === "cards" && styles.tabLabelActive]}>
+                        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.tabLabel, activeTab === "cards" && styles.tabLabelActive]}>
                             CARDS
                         </Text>
                     </TouchableOpacity>
@@ -1423,9 +1424,9 @@ export default function HistoryScreen({ navigation }) {
                                             />
                                             <View style={styles.statSmallTop}>
                                                 <Ionicons name="flame" size={14} color="#FF9500" />
-                                                <Text style={styles.statLabel}>STREAK</Text>
+                                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.statLabel}>STREAK</Text>
                                             </View>
-                                            <Text style={[styles.statValue, { color: "#FF9500" }]}>{streak}D</Text>
+                                            <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.statValue, { color: "#FF9500" }]}>{streak}D</Text>
                                         </View>
 
                                         {/* Sessions Card */}
@@ -1439,9 +1440,9 @@ export default function HistoryScreen({ navigation }) {
                                             />
                                             <View style={styles.statSmallTop}>
                                                 <Ionicons name="fitness-outline" size={14} color={COLORS.textSub} />
-                                                <Text style={styles.statLabel}>SESSIONS</Text>
+                                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.statLabel}>SESSIONS</Text>
                                             </View>
-                                            <Text style={styles.statValue}>{total}</Text>
+                                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.statValue}>{total}</Text>
                                         </View>
                                     </View>
 
@@ -1461,13 +1462,13 @@ export default function HistoryScreen({ navigation }) {
 
                                         <View style={styles.statSmallTop}>
                                             <Ionicons name="time-outline" size={16} color={COLORS.textSub} />
-                                            <Text style={styles.statLabel}>TOTAL DURATION</Text>
+                                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.statLabel}>TOTAL DURATION</Text>
                                         </View>
                                         <View>
-                                            <Text style={[styles.statValue, { fontSize: 34, lineHeight: 38 }]}>
+                                            <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.statValue, { fontSize: 34, lineHeight: 38 }]}>
                                                 {totalHours}<Text style={{ fontSize: 18, color: COLORS.textSub }}> HRS</Text>
                                             </Text>
-                                            <Text style={styles.statSubLabel}>cumulative volume</Text>
+                                            <Text style={styles.statSubLabel}>time trained</Text>
                                         </View>
                                     </View>
                                 </View>
@@ -1484,7 +1485,7 @@ export default function HistoryScreen({ navigation }) {
                                     }}
                                 />
                                 <Disclosure title="Session highlights" icon="ribbon-outline" inset={20}>
-                                    <View style={styles.hofGrid}>
+                                    <ResponsiveGrid minimum={133} columns={2} gap={12} style={{ marginHorizontal: 20 }}>
                                         {/* 1. Heaviest Lift */}
                                         <View style={styles.hofCard}>
                                             <LinearGradient
@@ -1496,13 +1497,13 @@ export default function HistoryScreen({ navigation }) {
                                                 <View style={[styles.hofIconBox, { backgroundColor: "rgba(10, 132, 255, 0.12)", borderColor: "rgba(10, 132, 255, 0.3)" }]}>
                                                     <Ionicons name="barbell" size={14} color="#0A84FF" />
                                                 </View>
-                                                <Text style={styles.hofTag}>MAX WEIGHT</Text>
+                                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.hofTag}>MAX WEIGHT</Text>
                                             </View>
-                                            <Text style={[styles.hofValue, { color: "#0A84FF" }]}>
+                                            <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.hofValue, { color: "#0A84FF" }]}>
                                                 {hallOfFame.heaviestLift ? `${hallOfFame.heaviestLift.weightKg}` : "0"}
                                                 <Text style={styles.hofUnit}> KG</Text>
                                             </Text>
-                                            <Text style={styles.hofSub} numberOfLines={1}>
+                                            <Text adjustsFontSizeToFit style={styles.hofSub} numberOfLines={1}>
                                                 {hallOfFame.heaviestLift ? hallOfFame.heaviestLift.exerciseName : "No lifts logged"}
                                             </Text>
                                         </View>
@@ -1518,13 +1519,13 @@ export default function HistoryScreen({ navigation }) {
                                                 <View style={[styles.hofIconBox, { backgroundColor: "rgba(255, 69, 58, 0.12)", borderColor: "rgba(255, 69, 58, 0.3)" }]}>
                                                     <Ionicons name="flame" size={14} color="#FF453A" />
                                                 </View>
-                                                <Text style={styles.hofTag}>RECORD BURN</Text>
+                                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.hofTag}>RECORD BURN</Text>
                                             </View>
-                                            <Text style={[styles.hofValue, { color: "#FF453A" }]}>
+                                            <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.hofValue, { color: "#FF453A" }]}>
                                                 {hallOfFame.maxCalories ? `${hallOfFame.maxCalories.calories}` : "0"}
                                                 <Text style={styles.hofUnit}> KCAL</Text>
                                             </Text>
-                                            <Text style={styles.hofSub} numberOfLines={1}>
+                                            <Text adjustsFontSizeToFit style={styles.hofSub} numberOfLines={1}>
                                                 {hallOfFame.maxCalories ? hallOfFame.maxCalories.target : "No sessions"}
                                             </Text>
                                         </View>
@@ -1540,12 +1541,12 @@ export default function HistoryScreen({ navigation }) {
                                                 <View style={[styles.hofIconBox, { backgroundColor: "rgba(50, 215, 75, 0.12)", borderColor: "rgba(50, 215, 75, 0.3)" }]}>
                                                     <Ionicons name="timer" size={14} color="#32D74B" />
                                                 </View>
-                                                <Text style={styles.hofTag}>ENDURANCE</Text>
+                                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.hofTag}>ENDURANCE</Text>
                                             </View>
-                                            <Text style={[styles.hofValue, { color: "#32D74B" }]}>
+                                            <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.hofValue, { color: "#32D74B" }]}>
                                                 {hallOfFame.longestSession ? formatDuration(hallOfFame.longestSession.durationSec) : "0m"}
                                             </Text>
-                                            <Text style={styles.hofSub} numberOfLines={1}>
+                                            <Text adjustsFontSizeToFit style={styles.hofSub} numberOfLines={1}>
                                                 {hallOfFame.longestSession ? hallOfFame.longestSession.target : "No sessions"}
                                             </Text>
                                         </View>
@@ -1561,17 +1562,17 @@ export default function HistoryScreen({ navigation }) {
                                                 <View style={[styles.hofIconBox, { backgroundColor: "rgba(255, 149, 0, 0.12)", borderColor: "rgba(255, 149, 0, 0.3)" }]}>
                                                     <Ionicons name="trophy" size={14} color="#FF9500" />
                                                 </View>
-                                                <Text style={styles.hofTag}>BEST TARGETS</Text>
+                                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.hofTag}>BEST TARGETS</Text>
                                             </View>
-                                            <Text style={[styles.hofValue, { color: "#FF9500" }]}>
+                                            <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.hofValue, { color: "#FF9500" }]}>
                                                 {prs.length}
                                                 <Text style={styles.hofUnit}> PRs</Text>
                                             </Text>
-                                            <Text style={styles.hofSub} numberOfLines={1}>
+                                            <Text adjustsFontSizeToFit style={styles.hofSub} numberOfLines={1}>
                                                 {prs.length > 0 ? "Benchmark records active" : "Log workouts to set PRs"}
                                             </Text>
                                         </View>
-                                    </View>
+                                    </ResponsiveGrid>
                                 </Disclosure>
                                 <Disclosure title="Training patterns" icon="stats-chart-outline" inset={20}>
                                     {/* ── Weekly Flow Graph ── */}
@@ -1652,7 +1653,7 @@ export default function HistoryScreen({ navigation }) {
                                             activeOpacity={0.75}
                                         >
                                             <Ionicons name="add-circle" size={15} color="#FFF" style={{ marginRight: 6 }} />
-                                            <Text style={styles.emptyLogBtnText}>MANUALLY LOG WORKOUT</Text>
+                                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.emptyLogBtnText}>MANUALLY LOG WORKOUT</Text>
                                         </TouchableOpacity>
                                     </View>
                                 ) : (
@@ -1990,7 +1991,7 @@ const styles = StyleSheet.create({
     backBtnPlaceholder: {
         width: 36, height: 36,
     },
-    headerTitle: { fontSize: 18, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: 0.5 },
+    headerTitle: { flexShrink: 1, fontSize: 18, fontFamily: FAMILY.bold, color: COLORS.text, letterSpacing: 0.5 },
     headerLogBtn: {
         flexDirection: "row",
         alignItems: "center",
@@ -2003,6 +2004,7 @@ const styles = StyleSheet.create({
         borderColor: "rgba(255, 255, 255, 0.2)",
     },
     headerLogBtnText: {
+        flexShrink: 1,
         fontSize: 10.5,
         fontFamily: FAMILY.bold,
         color: "#FFF",
@@ -2038,6 +2040,7 @@ const styles = StyleSheet.create({
         borderColor: "rgba(255, 255, 255, 0.2)",
     },
     emptyLogBtnText: {
+        flexShrink: 1,
         fontSize: 11,
         fontFamily: FAMILY.bold,
         color: "#FFF",
@@ -2077,6 +2080,7 @@ const styles = StyleSheet.create({
         elevation: 3,
     },
     tabLabel: {
+        flexShrink: 1,
         fontSize: 10,
         fontFamily: FAMILY.bold,
         color: COLORS.textMuted,
@@ -2124,14 +2128,8 @@ const styles = StyleSheet.create({
     statSubLabel: { fontSize: 9, color: COLORS.textMuted, fontFamily: FAMILY.regular, marginTop: 2 },
 
     /* Hall of Fame Highlights */
-    hofGrid: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        marginHorizontal: 20,
-        gap: 12,
-    },
+
     hofCard: {
-        width: (width - 40 - 12) / 2,
         backgroundColor: COLORS.bgCard,
         borderRadius: RADIUS.md,
         padding: 14,
@@ -2155,6 +2153,7 @@ const styles = StyleSheet.create({
         justifyContent: "center",
     },
     hofTag: {
+        flexShrink: 1,
         fontSize: 8,
         fontFamily: FAMILY.bold,
         color: COLORS.textSub,

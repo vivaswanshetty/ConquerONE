@@ -1,11 +1,8 @@
+import ResponsiveGrid from "./ResponsiveGrid";
 import React from "react";
-import { View, Text, StyleSheet, Dimensions } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS, FONTS, SPACING, RADIUS, FAMILY } from "../utils/theme";
-
-const { width } = Dimensions.get("window");
-// Container has marginHorizontal: 16 (32px total horizontal margin), gap between columns is 8px
-const ITEM_WIDTH = Math.floor((width - 32 - 8) / 2);
 
 export default function MuscleResponseMatrix({ responseData = [] }) {
     if (!Array.isArray(responseData) || responseData.length === 0) return null;
@@ -27,13 +24,13 @@ export default function MuscleResponseMatrix({ responseData = [] }) {
 
     return (
         <View style={styles.container}>
-            <View style={styles.grid}>
+            <ResponsiveGrid minimum={152} columns={2}>
                 {responseData.map((item) => {
                     const badge = getResponseBadge(item.responseCategory);
                     return (
                         <View key={item.muscleGroup} style={styles.gridItem}>
                             <View style={styles.itemHeader}>
-                                <Text style={styles.muscleName} numberOfLines={1}>{item.muscleGroup}</Text>
+                                <Text adjustsFontSizeToFit style={styles.muscleName} numberOfLines={1}>{item.muscleGroup}</Text>
                                 <Ionicons name={badge.icon} size={12} color={badge.color} />
                             </View>
 
@@ -45,14 +42,14 @@ export default function MuscleResponseMatrix({ responseData = [] }) {
                             </View>
 
                             <View style={[styles.statusPill, { backgroundColor: `${badge.color}15`, borderColor: `${badge.color}30` }]}>
-                                <Text style={[styles.statusText, { color: badge.color }]} numberOfLines={1}>
+                                <Text adjustsFontSizeToFit style={[styles.statusText, { color: badge.color }]} numberOfLines={1}>
                                     {badge.label}
                                 </Text>
                             </View>
                         </View>
                     );
                 })}
-            </View>
+            </ResponsiveGrid>
         </View>
     );
 }
@@ -61,13 +58,8 @@ const styles = StyleSheet.create({
     container: {
         marginBottom: 14,
     },
-    grid: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        gap: 8,
-    },
+
     gridItem: {
-        width: ITEM_WIDTH,
         backgroundColor: COLORS.bgCard,
         borderRadius: RADIUS.sm,
         borderWidth: 1,
@@ -90,6 +82,7 @@ const styles = StyleSheet.create({
         marginRight: 4,
     },
     metricsRow: {
+        flexWrap: "wrap", gap: 4,
         flexDirection: "row",
         justifyContent: "space-between",
         alignItems: "center",

@@ -1,3 +1,5 @@
+import MetricText from "../components/MetricText";
+import ResponsiveGrid from "../components/ResponsiveGrid";
 import FormGuide from "../components/FormGuide";
 import React, { useState, useCallback, useEffect, useMemo } from "react";
 import {
@@ -246,7 +248,7 @@ export default function WorkoutDetailScreen({ navigation, route }) {
                         pointerEvents="none"
                     />
                     <Ionicons name={isCompletedToday ? "flame" : "play"} size={16} color="#FFFFFF" style={{ marginRight: 8 }} />
-                    <Text style={styles.ctaText}>{isCompletedToday ? "HIT AGAIN" : "START WORKOUT"}</Text>
+                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.ctaText}>{isCompletedToday ? "HIT AGAIN" : "START WORKOUT"}</Text>
                 </TouchableOpacity>
 
                 {/* ── 4. Exercise Protocol List ── */}
@@ -361,15 +363,9 @@ function ExerciseRow({ ex, index, total, expanded, onPress, onEdit, onInspect, d
                 {/* Exercise Info */}
                 <View style={styles.exRowInfo}>
                     <Text style={styles.exRowName}>{ex.name}</Text>
-                    <View style={styles.exRowMeta}>
-                        <Text style={styles.exRowMetaText}>{ex.sets} sets</Text>
-                        <Text style={styles.exRowDot}> · </Text>
-                        <Text style={styles.exRowMetaText}>
-                            {workload}
-                        </Text>
-                        <Text style={styles.exRowDot}> · </Text>
-                        <Text style={styles.exRowMetaText}>{ex.restTimeSec}s rest</Text>
-                    </View>
+                    <Text style={styles.exRowMetaText}>
+                        {ex.sets} sets · {workload} · {ex.restTimeSec}s rest
+                    </Text>
                 </View>
 
                 <Ionicons name={expanded ? "chevron-up" : "chevron-down"} size={18} color={COLORS.textSub} />
@@ -428,22 +424,22 @@ function ExerciseRow({ ex, index, total, expanded, onPress, onEdit, onInspect, d
                         </View>
                     ) : null}
 
-                    {/* Sets Breakdown Grid */}
-                    <Text style={styles.expandedSectionSubtitle}>TARGET SETS & WORKLOAD</Text>
-                    <View style={styles.setsGrid}>
-                        {Array.from({ length: ex.sets }).map((_, i) => (
-                            <View key={i} style={styles.setCell}>
-                                <Text style={styles.setCellLabel}>SET {i + 1}</Text>
-                                <Text style={styles.setCellWork}>
-                                    {isReps && perSet.length > 1 ? `${perSet[Math.min(i, perSet.length - 1)]} reps` : workload}
-                                </Text>
-                                <View style={styles.setCellRestRow}>
-                                    <Ionicons name="timer-outline" size={10} color={COLORS.textMuted} />
-                                    <Text style={styles.setCellRest}>{ex.restTimeSec}s rest</Text>
-                                </View>
-                            </View>
-                        ))}
+                    <View style={styles.setsHeading}>
+                        <Text style={styles.setsTitle}>{isReps ? "REPS PER SET" : "TIME PER SET"}</Text>
+                        <Text style={styles.setsRest}>{ex.restTimeSec}s rest between sets</Text>
                     </View>
+                    <ResponsiveGrid columns={4} minimum={66} style={{ marginBottom: 16 }}>
+                        {Array.from({ length: ex.sets }, (_, i) => {
+                            const target = isReps ? perSet[Math.min(i, perSet.length - 1)].trim() : workload;
+                            return (
+                                <View key={i} style={styles.setCell} accessible
+                                    accessibilityLabel={`Set ${i + 1}, ${target}${isReps ? " reps" : ""}`}>
+                                    <MetricText style={styles.setCellLabel}>SET {i + 1}</MetricText>
+                                    <MetricText style={styles.setCellWork}>{target}</MetricText>
+                                </View>
+                            );
+                        })}
+                    </ResponsiveGrid>
 
                     {/* Bilateral Callout */}
                     {ex.unilateral && (
@@ -460,10 +456,10 @@ function ExerciseRow({ ex, index, total, expanded, onPress, onEdit, onInspect, d
                         <View style={styles.suggestedWeightBanner}>
                             <View style={styles.suggestedWeightLeft}>
                                 <Ionicons name="trending-up" size={15} color={COLORS.primary} />
-                                <Text style={styles.suggestedWeightLabel}>Suggested Starting Load:</Text>
+                                <Text style={styles.suggestedWeightLabel}>Starting load</Text>
                             </View>
                             <View style={styles.suggestedWeightBadge}>
-                                <Text style={styles.suggestedWeightValue}>{suggestedWeight}</Text>
+                                <Text numberOfLines={1} adjustsFontSizeToFit style={styles.suggestedWeightValue}>{suggestedWeight}</Text>
                             </View>
                         </View>
                     ) : null}
@@ -492,13 +488,13 @@ function ExerciseRow({ ex, index, total, expanded, onPress, onEdit, onInspect, d
                         activeOpacity={0.75}
                     >
                         <Ionicons name="stats-chart-outline" size={14} color={COLORS.primary} style={{ marginRight: 6 }} />
-                        <Text style={[styles.customizeCardBtnText, { color: "#FFFFFF", fontFamily: FAMILY.bold }]}>View Progression & 1RM History</Text>
+                        <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.customizeCardBtnText, { color: "#FFFFFF", fontFamily: FAMILY.bold }]}>Progress and 1RM history</Text>
                     </TouchableOpacity>
 
                     {/* Quick Customize Action Footer */}
                     <TouchableOpacity style={styles.customizeCardBtn} onPress={onEdit} activeOpacity={0.75}>
                         <Ionicons name="options-outline" size={14} color={COLORS.textSub} style={{ marginRight: 6 }} />
-                        <Text style={styles.customizeCardBtnText}>Customize Sets, Reps & Rest</Text>
+                        <Text adjustsFontSizeToFit numberOfLines={1} style={styles.customizeCardBtnText}>Edit sets, reps and rest</Text>
                     </TouchableOpacity>
                 </View>
             )}
@@ -645,7 +641,7 @@ function EditExerciseModal({ visible, ex, onSave, onClose, muscleColor }) {
                             style={StyleSheet.absoluteFill}
                         />
                         <Ionicons name="checkmark-circle" size={16} color="#FFF" style={{ marginRight: 6 }} />
-                        <Text style={styles.saveBtnText}>APPLY TARGETS</Text>
+                        <Text adjustsFontSizeToFit numberOfLines={1} style={styles.saveBtnText}>APPLY TARGETS</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -819,6 +815,7 @@ const styles = StyleSheet.create({
         height: 24,
     },
     ctaText: {
+        flexShrink: 1,
         fontSize: 13,
         fontFamily: FAMILY.bold,
         color: "#FFFFFF",
@@ -897,20 +894,11 @@ const styles = StyleSheet.create({
         color: "#FFFFFF",
         letterSpacing: -0.2,
     },
-    exRowMeta: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        alignItems: "center",
-        marginTop: 3,
-    },
     exRowMetaText: {
+        marginTop: 4,
         fontSize: 10.5,
         color: COLORS.textSub,
         fontFamily: FAMILY.regular,
-    },
-    exRowDot: {
-        fontSize: 10.5,
-        color: COLORS.textMuted,
     },
 
     // Expanded Section
@@ -919,13 +907,6 @@ const styles = StyleSheet.create({
         borderTopWidth: 1,
         borderTopColor: "rgba(255, 255, 255, 0.07)",
         marginTop: 14,
-    },
-    expandedSectionSubtitle: {
-        fontSize: 8.5,
-        fontFamily: FAMILY.monoBold,
-        color: COLORS.textMuted,
-        letterSpacing: 1,
-        marginBottom: 10,
     },
     exImgBox: {
         borderRadius: 14,
@@ -962,45 +943,19 @@ const styles = StyleSheet.create({
         fontFamily: FAMILY.bold,
     },
 
-    setsGrid: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        gap: 8,
-        marginBottom: 16,
+    setsHeading: {
+        flexDirection: "row", flexWrap: "wrap", alignItems: "center",
+        justifyContent: "space-between", gap: 6, marginBottom: 10,
     },
+    setsTitle: { fontFamily: FAMILY.bold, fontSize: 11, letterSpacing: 0.6, color: COLORS.textSub },
+    setsRest: { fontFamily: FAMILY.regular, fontSize: 11, color: COLORS.textSub },
     setCell: {
-        width: "31%",
-        backgroundColor: "rgba(0, 0, 0, 0.4)",
-        borderRadius: 12,
-        paddingVertical: 10,
-        paddingHorizontal: 8,
-        alignItems: "center",
-        borderWidth: 1,
-        borderColor: "rgba(255, 255, 255, 0.08)",
+        backgroundColor: "#101014", borderRadius: 12, paddingVertical: 12,
+        paddingHorizontal: 5, justifyContent: "center", gap: 5,
+        borderWidth: 1, borderColor: "rgba(255, 255, 255, 0.08)",
     },
-    setCellLabel: {
-        fontSize: 8,
-        color: COLORS.textMuted,
-        marginBottom: 3,
-        fontFamily: FAMILY.monoBold,
-        letterSpacing: 0.5,
-    },
-    setCellWork: {
-        fontSize: 13,
-        fontFamily: FAMILY.monoBold,
-        color: "#FFFFFF",
-    },
-    setCellRestRow: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 3,
-        marginTop: 4,
-    },
-    setCellRest: {
-        fontSize: 8.5,
-        color: COLORS.textSub,
-        fontFamily: FAMILY.mono,
-    },
+    setCellLabel: { fontSize: 10, color: COLORS.textSub, fontFamily: FAMILY.medium, letterSpacing: 0.5 },
+    setCellWork: { fontSize: 16, fontFamily: FAMILY.monoBold, color: "#FFFFFF" },
 
     bilateralNote: {
         flexDirection: "row",
@@ -1021,6 +976,7 @@ const styles = StyleSheet.create({
     },
 
     suggestedWeightBanner: {
+        flexWrap: "wrap", gap: 8,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
@@ -1043,6 +999,7 @@ const styles = StyleSheet.create({
         fontFamily: FAMILY.regular,
     },
     suggestedWeightBadge: {
+        maxWidth: "100%",
         paddingHorizontal: 8,
         paddingVertical: 3,
         borderRadius: RADIUS.pill,
@@ -1109,6 +1066,7 @@ const styles = StyleSheet.create({
         marginTop: 4,
     },
     customizeCardBtnText: {
+        flexShrink: 1,
         fontSize: 10.5,
         fontFamily: FAMILY.bold,
         color: COLORS.textSub,
@@ -1226,6 +1184,7 @@ const styles = StyleSheet.create({
         overflow: "hidden",
     },
     saveBtnText: {
+        flexShrink: 1,
         fontSize: 12,
         fontFamily: FAMILY.bold,
         color: "#FFFFFF",

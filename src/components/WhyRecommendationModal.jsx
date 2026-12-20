@@ -1,3 +1,5 @@
+import MetricText from "./MetricText";
+import ResponsiveGrid from "./ResponsiveGrid";
 import React from "react";
 import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, Dimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -83,32 +85,32 @@ export default function WhyRecommendationModal({
 
                         {/* Supporting Metrics Grid */}
                         <Text style={styles.sectionHeader}>SUPPORTING METRICS</Text>
-                        <View style={styles.telemetryGrid}>
+                        <ResponsiveGrid minimum={128} columns={2} gap={6} style={{ marginBottom: 12 }}>
                             <View style={styles.telemetryCell}>
-                                <Text style={styles.telemetryLabel}>READINESS</Text>
-                                <Text style={styles.telemetryValue}>
+                                <MetricText style={styles.telemetryLabel}>READINESS</MetricText>
+                                <MetricText style={styles.telemetryValue}>
                                     {supportingMetrics.readinessScore !== null ? `${supportingMetrics.readinessScore}/100` : "N/A"}
-                                </Text>
+                                </MetricText>
                             </View>
                             <View style={styles.telemetryCell}>
-                                <Text style={styles.telemetryLabel}>ACWR</Text>
-                                <Text style={styles.telemetryValue}>
+                                <MetricText style={styles.telemetryLabel}>ACWR</MetricText>
+                                <MetricText style={styles.telemetryValue}>
                                     {typeof supportingMetrics.acwr === "number" ? supportingMetrics.acwr.toFixed(2) : "0.00"}
-                                </Text>
+                                </MetricText>
                             </View>
                             <View style={styles.telemetryCell}>
-                                <Text style={styles.telemetryLabel}>ACUTE LOAD</Text>
-                                <Text style={styles.telemetryValue}>
+                                <MetricText style={styles.telemetryLabel}>ACUTE LOAD</MetricText>
+                                <MetricText style={styles.telemetryValue}>
                                     {Math.round(supportingMetrics.acuteLoad || 0)} kg
-                                </Text>
+                                </MetricText>
                             </View>
                             <View style={styles.telemetryCell}>
-                                <Text style={styles.telemetryLabel}>FATIGUE</Text>
-                                <Text style={[styles.telemetryValue, { color: supportingMetrics.fatigueStatus === "EXHAUSTION" ? "#EF4444" : "#10B981" }]}>
-                                    {supportingMetrics.fatigueStatus || "OPTIMAL"}
-                                </Text>
+                                <MetricText style={styles.telemetryLabel}>FATIGUE</MetricText>
+                                <MetricText style={[styles.telemetryValue, { color: supportingMetrics.fatigueStatus === "EXHAUSTION" ? "#EF4444" : "#10B981" }]}>
+                                    {(supportingMetrics.fatigueStatus || "OPTIMAL").replace(/_/g, " ")}
+                                </MetricText>
                             </View>
-                        </View>
+                        </ResponsiveGrid>
 
                         {/* Prescribed Action */}
                         <Text style={styles.sectionHeader}>RECOMMENDED ACTION</Text>
@@ -245,15 +247,9 @@ const styles = StyleSheet.create({
         color: "#E5E7EB",
         lineHeight: 16,
     },
-    telemetryGrid: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        gap: 6,
-        marginBottom: 12,
-    },
+
     telemetryCell: {
         flex: 1,
-        minWidth: "45%",
         backgroundColor: "rgba(255, 255, 255, 0.025)",
         padding: 9,
         borderRadius: RADIUS.xs,
