@@ -4,7 +4,7 @@ import { dayKey, freezeSummary } from "../utils/streak";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
     View, Text, ScrollView, TouchableOpacity, StyleSheet,
-    AppState, Dimensions, useWindowDimensions, StatusBar, Animated, ImageBackground, Image, Modal, Share, Easing,
+    AppState, Dimensions, useWindowDimensions, StatusBar, Animated, ImageBackground, Image, Modal, Share, AccessibilityInfo,
 } from "react-native";
 import { ScrollView as GestureScrollView, TouchableOpacity as GestureTouchableOpacity } from "react-native-gesture-handler";
 import { LinearGradient } from "expo-linear-gradient";
@@ -110,6 +110,64 @@ const getLibraryTitle = (day) => {
     if (day.day === 7) return "Active\nRecovery";
     return (day.target || "").replace(/\s*\+\s*/g, " &\n");
 };
+
+const ReducedMotion = React.createContext(null);
+
+function HomeScrollView({ children, ...props }) {
+    const [reducedMotion, setReducedMotion] = useState(null);
+
+    useEffect(() => {
+        AccessibilityInfo.isReduceMotionEnabled().then(setReducedMotion).catch(() => setReducedMotion(false));
+        const listener = AccessibilityInfo.addEventListener("reduceMotionChanged", setReducedMotion);
+        return () => listener.remove();
+    }, []);
+
+    return (
+        <ScrollView {...props}>
+            <ReducedMotion.Provider value={reducedMotion}>{children}</ReducedMotion.Provider>
+        </ScrollView>
+    );
+}
+
+// Start on mount so cold-start placeholders and collapsed review cards
+// never consume the entrance before their content is on screen.
+function HomeEntry({ step = 0, style, children }) {
+    const [progress] = useState(() => new Animated.Value(0));
+    const delay = useRef(step * 80).current;
+    const reducedMotion = React.useContext(ReducedMotion);
+
+    useEffect(() => {
+        if (reducedMotion == null) return;
+        if (reducedMotion) {
+            progress.setValue(1);
+            return;
+        }
+        const animation = Animated.timing(progress, {
+            toValue: 1, duration: 320, delay, useNativeDriver: true,
+        });
+        animation.start();
+        return () => animation.stop();
+    }, [delay, progress, reducedMotion]);
+
+    return (
+        <Animated.View style={[style, {
+            opacity: progress,
+            transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
+        }]}>
+            {children}
+        </Animated.View>
+    );
+}
+
+function ReviewCards({ children }) {
+    return (
+        <View style={styles.reviewBody}>
+            {React.Children.toArray(children).map((card, index) => (
+                <HomeEntry key={card.key} step={Math.min(index, 4)}>{card}</HomeEntry>
+            ))}
+        </View>
+    );
+}
 
 function GradientText({ text, style, colors = GRADIENTS.diamond, height = 50 }) {
     return (
@@ -484,12 +542,6 @@ export default function HomeScreen({ navigation, route }) {
     // ── Phase 6 Command Center State ──
     const [whyModalVisible, setWhyModalVisible] = useState(false);
 
-    const greetingAnim = useRef(new Animated.Value(0)).current;
-    const heroAnim = useRef(new Animated.Value(0)).current;
-    const dashboardAnim = useRef(new Animated.Value(0)).current;
-
-    // Animations
-
     const displayName = profile?.fullName?.split(" ")[0] || user?.displayName?.split(" ")[0] || "ATHLETE";
 
     // ── Phase 2 & 3 Centralized & Memoized Athlete Intelligence ──
@@ -615,24 +667,7 @@ export default function HomeScreen({ navigation, route }) {
         }
     };
 
-    const isHydrated = isMemCacheHydrated();
-    const [initialLoading, setInitialLoading] = useState(() => !isHydrated);
-    const contentFadeAnim = useRef(new Animated.Value(isHydrated ? 1 : 0)).current;
-    const isInitialMountRef = useRef(!isHydrated);
-
-    const finishInitialLoading = () => {
-        if (isInitialMountRef.current) {
-            isInitialMountRef.current = false;
-            setInitialLoading(false);
-            Animated.timing(contentFadeAnim, {
-                toValue: 1,
-                duration: 400,
-                useNativeDriver: true,
-            }).start();
-        } else {
-            setInitialLoading(false);
-        }
-    };
+    const [initialLoading, setInitialLoading] = useState(() => !isMemCacheHydrated());
 
     useFocusEffect(useCallback(() => {
         loadStats(false);
@@ -666,9 +701,6 @@ export default function HomeScreen({ navigation, route }) {
         if (h >= 12 && h < 17) g = "Good afternoon";
         else if (h >= 17) g = "Good evening";
         setGreeting(g);
-        Animated.stagger(80, [greetingAnim, heroAnim, dashboardAnim].map(value =>
-            Animated.timing(value, { toValue: 1, duration: 320, useNativeDriver: true })
-        )).start();
     }, []);
 
     const loadStats = async (forceCloudSync = false) => {
@@ -717,11 +749,10 @@ export default function HomeScreen({ navigation, route }) {
             );
             setCompletedDays(localComp || []);
             setFreezeDays(localFrz || []);
-
-            finishInitialLoading();
         } catch (e) {
             console.warn("Failed to load cached stats in HomeScreen", e);
-            finishInitialLoading();
+        } finally {
+            setInitialLoading(false);
         }
 
         // 2. checkAndCleanStreak (which resets streak if broken, or reconciles streak)
@@ -783,11 +814,8 @@ export default function HomeScreen({ navigation, route }) {
                 );
                 setCompletedDays(syncComp || []);
                 setFreezeDays(syncFrz || []);
-
-                finishInitialLoading();
             } catch (e) {
                 console.warn("HomeScreen background sync failed", e);
-                finishInitialLoading();
             }
         }
 
@@ -810,24 +838,14 @@ export default function HomeScreen({ navigation, route }) {
                 />
             </View>
 
-            <ScrollView
+            <HomeScrollView
                 showsVerticalScrollIndicator={false}
                 overScrollMode="never"
                 contentContainerStyle={{ paddingTop: insets.top + SPACING.base, paddingBottom: 0 }}
             >
                 {/* ── Header ── */}
                 <View style={styles.headerRow}>
-                    <Animated.View
-                        style={[
-                            styles.headerTop,
-                            {
-                                opacity: greetingAnim,
-                                transform: [{
-                                    translateY: greetingAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] })
-                                }],
-                            }
-                        ]}
-                    >
+                    <HomeEntry style={styles.headerTop}>
                         <View style={{ flex: 1, justifyContent: 'center' }}>
                             <Text style={styles.greeting}>{greeting},</Text>
                             {/* DO NOT REMOVE — intentional metallic gradient effect on the name, 
@@ -878,44 +896,46 @@ export default function HomeScreen({ navigation, route }) {
                                 </TouchableOpacity>
                             </View>
                         </View>
-                    </Animated.View>
+                    </HomeEntry>
 
 
                 </View>
 
                 {/* Active Workout Resume Banner */}
                 {canResume && (
-                    <TouchableOpacity
-                        style={styles.resumeCard}
-                        activeOpacity={0.9}
-                        onPress={() => {
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                            navigation.navigate("ActiveWorkout", { day: activeSession.day, resume: true });
-                        }}
-                    >
-                        <View style={styles.resumeIconBox}>
-                            <Ionicons name="play" size={18} color={COLORS.primary} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                                <View style={styles.resumeDot} />
-                                <Text style={styles.resumeTag}>SESSION IN PROGRESS</Text>
-                            </View>
-                            <Text style={styles.resumeTitle}>{String(activeSession.day?.dayName || activeSession.day?.target || activeSession.day?.day || "Active Workout")}</Text>
-                            <Text style={styles.resumeSub}>Tap to pick up where you left off</Text>
-                        </View>
+                    <HomeEntry step={1}>
                         <TouchableOpacity
-                            style={styles.resumeDiscardBtn}
-                            onPress={async () => {
-                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                await clearActiveWorkoutSession();
-                                setActiveSession(null);
+                            style={styles.resumeCard}
+                            activeOpacity={0.9}
+                            onPress={() => {
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                                navigation.navigate("ActiveWorkout", { day: activeSession.day, resume: true });
                             }}
-                            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                         >
-                            <Ionicons name="close" size={16} color={COLORS.textMuted} />
+                            <View style={styles.resumeIconBox}>
+                                <Ionicons name="play" size={18} color={COLORS.primary} />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                                    <View style={styles.resumeDot} />
+                                    <Text style={styles.resumeTag}>SESSION IN PROGRESS</Text>
+                                </View>
+                                <Text style={styles.resumeTitle}>{String(activeSession.day?.dayName || activeSession.day?.target || activeSession.day?.day || "Active Workout")}</Text>
+                                <Text style={styles.resumeSub}>Tap to pick up where you left off</Text>
+                            </View>
+                            <TouchableOpacity
+                                style={styles.resumeDiscardBtn}
+                                onPress={async () => {
+                                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                    await clearActiveWorkoutSession();
+                                    setActiveSession(null);
+                                }}
+                                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                            >
+                                <Ionicons name="close" size={16} color={COLORS.textMuted} />
+                            </TouchableOpacity>
                         </TouchableOpacity>
-                    </TouchableOpacity>
+                    </HomeEntry>
                 )}
 
                 {initialLoading ? (
@@ -948,16 +968,9 @@ export default function HomeScreen({ navigation, route }) {
                         />
                     </View>
                 ) : (
-                    <Animated.View style={{ opacity: contentFadeAnim }}>
+                    <>
                         {!canResume && (
-                            <Animated.View
-                                style={{
-                                    opacity: heroAnim,
-                                    transform: [{
-                                        translateY: heroAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] })
-                                    }],
-                                }}
-                            >
+                            <HomeEntry step={1}>
                                 {todayWorkout ? (
                                     <TouchableOpacity
                                         style={styles.heroCard}
@@ -1051,7 +1064,7 @@ export default function HomeScreen({ navigation, route }) {
                                 ) : (
                                     <RestDayCard navigation={navigation} />
                                 )}
-                            </Animated.View>
+                            </HomeEntry>
                         )}
 
                         {/* ── Unified Dashboard Card (Rank Progress Ring, Streak, Sessions, Rank) ── */}
@@ -1068,14 +1081,7 @@ export default function HomeScreen({ navigation, route }) {
                             const strokeDashoffset = circumference - (circumference * progressPercent) / 100;
 
                             return (
-                                <Animated.View
-                                    style={{
-                                        opacity: dashboardAnim,
-                                        transform: [{
-                                            translateY: dashboardAnim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] })
-                                        }],
-                                    }}
-                                >
+                                <HomeEntry step={2}>
                                     <View style={[styles.dashboardCard, stackStats && styles.stackedDashboard]}>
                                         <LinearGradient
                                             colors={["#16161C", "#0D0D10"]}
@@ -1149,70 +1155,71 @@ export default function HomeScreen({ navigation, route }) {
                                                 onPress={() => navigation.navigate("Rank")} />
                                         </View>
                                     </View>
-                                </Animated.View>
+                                </HomeEntry>
                             );
                         })()}
 
                         {/* ── 2. Workout Library ── */}
-                        <View style={styles.sectionHeader}>
+                        <HomeEntry step={3} style={styles.sectionHeader}>
                             <Text style={styles.sectionLabel}>WORKOUT LIBRARY</Text>
                             <TouchableOpacity style={styles.createLink} hitSlop={10} accessibilityRole="button"
                                 onPress={() => navigation.navigate("CustomWorkout")}>
                                 <Ionicons name="add" size={16} color="#FF7378" />
                                 <Text adjustsFontSizeToFit numberOfLines={1} style={styles.createLabel}>Custom</Text>
                             </TouchableOpacity>
-                        </View>
+                        </HomeEntry>
 
                         <ScrollView
                             horizontal
                             showsHorizontalScrollIndicator={false}
                             contentContainerStyle={styles.libraryScroll}
                         >
-                            {LIBRARY_DAYS.map((day) => {
+                            {LIBRARY_DAYS.map((day, index) => {
                                 const color = day.isRest ? COLORS.success : getMuscleColor(day.target);
                                 return (
-                                    <TouchableOpacity
-                                        key={day.day}
-                                        style={[styles.libraryCard, day.day === todayDay && { borderColor: color }]}
-                                        accessibilityRole="button" accessibilityLabel={day.dayName + ", " + day.target}
-                                        onPress={() => {
-                                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                            if (day.isRest || day.day === 7) {
-                                                navigation.navigate("RestDay");
-                                            } else {
-                                                navigation.navigate("WorkoutDetail", { day });
-                                            }
-                                        }}
-                                        activeOpacity={0.75}
-                                    >
-                                        {day.headerImage ? (
-                                            <Image source={day.headerImage} style={styles.libraryImage} resizeMode="cover" />
-                                        ) : (
-                                            <Ionicons name="moon-outline" color="#4BE09B60" size={78}
-                                                style={{ position: "absolute", right: 1, top: 6 }} />
-                                        )}
-                                        <LinearGradient colors={["#080A0E40", "#090A0ED9", "#090A0E"]}
-                                            locations={[0, 0.65, 1]} style={StyleSheet.absoluteFill} />
-                                        <View style={styles.libraryTop}>
-                                            <Text style={styles.libraryDayText}>{getLibraryDayCode(day)}</Text>
-                                            {completedDays.includes(day.day) ? <Ionicons name="checkmark-circle" color="#55E5A2" size={17} />
-                                                : freezeDays.includes(day.day) ? <Ionicons name="snow" color="#98D5FF" size={17} />
-                                                : day.day === todayDay ? <Text style={styles.libraryToday}>TODAY</Text>
-                                                : <Ionicons name="arrow-forward" size={16} color="#FFFFFFCC" />}
-                                        </View>
-                                        <View>
-                                            <Text style={styles.libraryTitleText}>{getLibraryTitle(day)}</Text>
-                                            <View style={styles.libraryMeta}>
-                                                <View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: color }} />
-                                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.libraryCount}>{day.isRest ? "RECOVERY" : day.exercises.length + " EXERCISES"}</Text>
+                                    <HomeEntry key={day.day} step={4 + Math.min(index, 2)}>
+                                        <TouchableOpacity
+                                            style={[styles.libraryCard, day.day === todayDay && { borderColor: color }]}
+                                            accessibilityRole="button" accessibilityLabel={day.dayName + ", " + day.target}
+                                            onPress={() => {
+                                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                                if (day.isRest || day.day === 7) {
+                                                    navigation.navigate("RestDay");
+                                                } else {
+                                                    navigation.navigate("WorkoutDetail", { day });
+                                                }
+                                            }}
+                                            activeOpacity={0.75}
+                                        >
+                                            {day.headerImage ? (
+                                                <Image source={day.headerImage} style={styles.libraryImage} resizeMode="cover" />
+                                            ) : (
+                                                <Ionicons name="moon-outline" color="#4BE09B60" size={78}
+                                                    style={{ position: "absolute", right: 1, top: 6 }} />
+                                            )}
+                                            <LinearGradient colors={["#080A0E40", "#090A0ED9", "#090A0E"]}
+                                                locations={[0, 0.65, 1]} style={StyleSheet.absoluteFill} />
+                                            <View style={styles.libraryTop}>
+                                                <Text style={styles.libraryDayText}>{getLibraryDayCode(day)}</Text>
+                                                {completedDays.includes(day.day) ? <Ionicons name="checkmark-circle" color="#55E5A2" size={17} />
+                                                    : freezeDays.includes(day.day) ? <Ionicons name="snow" color="#98D5FF" size={17} />
+                                                    : day.day === todayDay ? <Text style={styles.libraryToday}>TODAY</Text>
+                                                    : <Ionicons name="arrow-forward" size={16} color="#FFFFFFCC" />}
                                             </View>
-                                        </View>
-                                    </TouchableOpacity>
+                                            <View>
+                                                <Text style={styles.libraryTitleText}>{getLibraryTitle(day)}</Text>
+                                                <View style={styles.libraryMeta}>
+                                                    <View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: color }} />
+                                                    <Text adjustsFontSizeToFit numberOfLines={1} style={styles.libraryCount}>{day.isRest ? "RECOVERY" : day.exercises.length + " EXERCISES"}</Text>
+                                                </View>
+                                            </View>
+                                        </TouchableOpacity>
+                                    </HomeEntry>
                                 );
                             })}
                         </ScrollView>
 
-                        <View style={styles.shortcuts}>
+                        <HomeEntry step={5} style={styles.shortcuts}>
                             {[
                                 ["Progress", "stats-chart-outline", "Progress", 0],
                                 ["Recovery", "body-outline", "Progress", 3],
@@ -1224,87 +1231,89 @@ export default function HomeScreen({ navigation, route }) {
                                     <Text adjustsFontSizeToFit numberOfLines={1} style={styles.shortcutLabel}>{label}</Text>
                                 </TouchableOpacity>
                             ))}
-                        </View>
+                        </HomeEntry>
 
-                        <Disclosure title="Training review" icon="pulse-outline"
-                            summary={todayReadinessScore != null ? `Readiness ${todayReadinessScore.score}/100 · Weekly insights` : "Daily check-in and weekly insights"}>
-                            <View style={styles.reviewBody}>
-                                <View style={styles.reviewActions}>
-                                    <TouchableOpacity style={styles.reviewButton} onPress={() => setReadinessModalVisible(true)}>
-                                        <Text adjustsFontSizeToFit numberOfLines={1} style={styles.shortcutLabel}>{todayReadiness ? "Edit check-in" : "Check in"}</Text>
-                                    </TouchableOpacity>
-                                    {dailyAthleteCommand && (
-                                        <TouchableOpacity style={styles.reviewButton} onPress={() => setWhyModalVisible(true)}>
-                                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.shortcutLabel}>Today’s guidance</Text>
+                        <HomeEntry step={6}>
+                            <Disclosure title="Training review" icon="pulse-outline"
+                                summary={todayReadinessScore != null ? `Readiness ${todayReadinessScore.score}/100 · Weekly insights` : "Daily check-in and weekly insights"}>
+                                <ReviewCards>
+                                    <View style={styles.reviewActions}>
+                                        <TouchableOpacity style={styles.reviewButton} onPress={() => setReadinessModalVisible(true)}>
+                                            <Text adjustsFontSizeToFit numberOfLines={1} style={styles.shortcutLabel}>{todayReadiness ? "Edit check-in" : "Check in"}</Text>
+                                        </TouchableOpacity>
+                                        {dailyAthleteCommand && (
+                                            <TouchableOpacity style={styles.reviewButton} onPress={() => setWhyModalVisible(true)}>
+                                                <Text adjustsFontSizeToFit numberOfLines={1} style={styles.shortcutLabel}>Today’s guidance</Text>
+                                            </TouchableOpacity>
+                                        )}
+                                    </View>
+                                    {adaptiveRecommendation && adaptiveRecommendation.status !== "CURRENT_PROGRAM" && (
+                                        <AdaptiveRecommendationCard
+                                            recommendation={adaptiveRecommendation}
+                                            onAccept={handleAcceptAdaptiveRec}
+                                            onDismiss={handleDismissAdaptiveRec}
+                                            onReview={(rec) => {
+                                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                                if (rec?.status === "REVIEW_PROGRAM" || !rec?.exerciseName) {
+                                                    navigation.navigate("Progress", { initialTab: 1 });
+                                                } else {
+                                                    navigation.navigate("Progress", { initialTab: 0, selectedExercise: rec.exerciseName });
+                                                }
+                                            }}
+                                        />
+                                    )}
+
+                                    {missedWorkoutAdvisory?.hasMissedWorkout && (
+                                        <TouchableOpacity
+                                            style={styles.missedAdvisoryBanner}
+                                            onPress={() => {
+                                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                                setMissedWorkoutModalVisible(true);
+                                            }}
+                                            activeOpacity={0.8}
+                                        >
+                                            <View style={styles.missedIconBox}>
+                                                <Ionicons name="calendar-outline" size={14} color="#FF9F0A" />
+                                            </View>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.missedBannerTitle}>MISSED SESSION DETECTED</Text>
+                                                <Text style={styles.missedBannerSub}>
+                                                    Day 0{missedWorkoutAdvisory.missedDay} ({missedWorkoutAdvisory.missedTarget}) • Tap for recovery options
+                                                </Text>
+                                            </View>
+                                            <Ionicons name="chevron-forward" size={14} color="rgba(255, 255, 255, 0.4)" />
                                         </TouchableOpacity>
                                     )}
-                                </View>
-                                {adaptiveRecommendation && adaptiveRecommendation.status !== "CURRENT_PROGRAM" && (
-                                    <AdaptiveRecommendationCard
-                                        recommendation={adaptiveRecommendation}
-                                        onAccept={handleAcceptAdaptiveRec}
-                                        onDismiss={handleDismissAdaptiveRec}
-                                        onReview={(rec) => {
-                                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                            if (rec?.status === "REVIEW_PROGRAM" || !rec?.exerciseName) {
-                                                navigation.navigate("Progress", { initialTab: 1 });
-                                            } else {
-                                                navigation.navigate("Progress", { initialTab: 0, selectedExercise: rec.exerciseName });
-                                            }
-                                        }}
-                                    />
-                                )}
 
-                                {missedWorkoutAdvisory?.hasMissedWorkout && (
-                                    <TouchableOpacity
-                                        style={styles.missedAdvisoryBanner}
-                                        onPress={() => {
-                                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                            setMissedWorkoutModalVisible(true);
-                                        }}
-                                        activeOpacity={0.8}
-                                    >
-                                        <View style={styles.missedIconBox}>
-                                            <Ionicons name="calendar-outline" size={14} color="#FF9F0A" />
-                                        </View>
-                                        <View style={{ flex: 1 }}>
-                                            <Text style={styles.missedBannerTitle}>MISSED SESSION DETECTED</Text>
-                                            <Text style={styles.missedBannerSub}>
-                                                Day 0{missedWorkoutAdvisory.missedDay} ({missedWorkoutAdvisory.missedTarget}) • Tap for recovery options
-                                            </Text>
-                                        </View>
-                                        <Ionicons name="chevron-forward" size={14} color="rgba(255, 255, 255, 0.4)" />
-                                    </TouchableOpacity>
-                                )}
-
-                                {athleteAlerts.map((alert, idx) => (
-                                    <AthleteAlertCard
-                                        key={alert.id || idx}
-                                        alert={alert}
-                                        onPress={() => {
-                                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                            if (alert.type === "progression") {
-                                                navigation.navigate("Progress", { initialTab: 0, selectedExercise: alert.exerciseName });
-                                            } else if (alert.type === "warning" || alert.id?.includes("stall") || alert.id?.includes("plateau")) {
-                                                navigation.navigate("Progress", { initialTab: 1, selectedExercise: alert.exerciseName });
-                                            } else if (alert.id === "deload_review") {
-                                                setReadinessModalVisible(true);
-                                            } else {
-                                                navigation.navigate("Progress", { initialTab: 0 });
-                                            }
-                                        }}
-                                    />
-                                ))}
-                                {weeklyAthleteRecap && (
-                                    <WeeklyRecapCard recap={weeklyAthleteRecap}
-                                        onPressDetails={() => navigation.navigate("Progress", { initialTab: 0 })} />
-                                )}
-                            </View>
-                        </Disclosure>
-                    </Animated.View>
+                                    {athleteAlerts.map((alert, idx) => (
+                                        <AthleteAlertCard
+                                            key={alert.id || idx}
+                                            alert={alert}
+                                            onPress={() => {
+                                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                                if (alert.type === "progression") {
+                                                    navigation.navigate("Progress", { initialTab: 0, selectedExercise: alert.exerciseName });
+                                                } else if (alert.type === "warning" || alert.id?.includes("stall") || alert.id?.includes("plateau")) {
+                                                    navigation.navigate("Progress", { initialTab: 1, selectedExercise: alert.exerciseName });
+                                                } else if (alert.id === "deload_review") {
+                                                    setReadinessModalVisible(true);
+                                                } else {
+                                                    navigation.navigate("Progress", { initialTab: 0 });
+                                                }
+                                            }}
+                                        />
+                                    ))}
+                                    {weeklyAthleteRecap && (
+                                        <WeeklyRecapCard recap={weeklyAthleteRecap}
+                                            onPressDetails={() => navigation.navigate("Progress", { initialTab: 0 })} />
+                                    )}
+                                </ReviewCards>
+                            </Disclosure>
+                        </HomeEntry>
+                    </>
                 )}
                 <View style={{ height: Math.max(insets.bottom, 16) + 12 }} />
-            </ScrollView>
+            </HomeScrollView>
 
             {/* Streak Reset Alert Modal */}
             <Modal
@@ -3102,7 +3111,7 @@ const styles = StyleSheet.create({
         paddingBottom: 4,
     },
     libraryCard: {
-        width: 156, minHeight: 150, padding: 14, justifyContent: "space-between", gap: 16,
+        width: 156, flexGrow: 1, minHeight: 150, padding: 14, justifyContent: "space-between", gap: 16,
         backgroundColor: "#132420", borderRadius: 20, borderWidth: 1, borderColor: "#292B31", overflow: "hidden",
     },
     libraryImage: { ...StyleSheet.absoluteFillObject, width: "100%", height: "100%", opacity: 0.8 },
